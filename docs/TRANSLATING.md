@@ -10,6 +10,8 @@ All 11 languages are drafts. You do not need to code to fix one.
 
 Prefer to just tell us? [Open a translation issue](https://github.com/guglxni/raat-ke-2-baje/issues/new?template=translation.yml).
 
+If the line is one of Mummy's, her old recording stops playing until a maintainer records it again. You don't need to do anything.
+
 ## What a good line sounds like
 
 - **Spoken, not written.** What a mother says through a closed door at 2 AM, not what a textbook says.

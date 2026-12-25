@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mummyLines } from './voice.mjs';
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
 const problems = [];
@@ -54,7 +55,24 @@ for (const [, m] of models) {
 for (const [, url] of read('web/style.css').matchAll(/url\(['"]?(vendor\/[^'")]+)/g))
   if (!existsSync(join('web', url))) fail(`style.css asks for a missing ${url}`);
 
-// 3. Our own scripts parse.
+// 3. Every recording exists and says a line that is still in the game.
+const voices = JSON.parse(read('web/voice/index.json'));
+let recorded = 0;
+for (const [f, lines] of Object.entries(voices)) {
+  if (!files.includes(f)) {
+    fail(`web/voice/index.json lists "${f}", which is not a language`);
+    continue;
+  }
+  const said = new Set(mummyLines(JSON.parse(read(`web/lang/${f}.json`))).map((l) => l.text));
+  for (const [text, file] of Object.entries(lines)) {
+    recorded++;
+    if (!existsSync(join('web/voice', file))) fail(`web/voice/${file} is missing`);
+    // Not a failure: a translator can fix a line without a key. That line is silent until it is recorded again.
+    if (!said.has(text)) console.log(`Old recording, run npm run voice -- ${f}: ${text}`);
+  }
+}
+
+// 4. Our own scripts parse.
 for (const dir of ['web/js', 'tools', 'tests'])
   for (const f of readdirSync(dir).filter((f) => /\.m?js$/.test(f)))
     try {
@@ -65,7 +83,7 @@ for (const dir of ['web/js', 'tools', 'tests'])
       fail(`${dir}/${f} does not parse: ${String(e.stderr).split('\n')[0]}`);
     }
 
-// 4. No keys and no .env in version control.
+// 5. No keys and no .env in version control.
 let tracked = [];
 try {
   tracked = execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\n').filter(Boolean);
@@ -74,7 +92,7 @@ try {
 }
 for (const f of tracked) {
   if (/(^|\/)\.env$/.test(f)) fail(`${f} must not be committed`);
-  if (/\.(glb|woff2|png|webp)$|^web\/vendor\/|package-lock/.test(f) || !existsSync(f)) continue;
+  if (/\.(glb|woff2|png|webp|mp3)$|^web\/vendor\/|package-lock/.test(f) || !existsSync(f)) continue;
   if (
     /\bsk_[A-Za-z0-9_-]{12,}|\bgh[pousr]_[A-Za-z0-9]{20,}|SARVAM_API_KEY\s*=\s*['"]?[A-Za-z0-9_-]{12,}/.test(
       read(f),
@@ -87,4 +105,6 @@ if (problems.length) {
   console.error(problems.map((p) => `  x ${p}`).join('\n'));
   process.exit(1);
 }
-console.log(`OK: ${files.length} languages, ${models.length} models, ${tracked.length} tracked files.`);
+console.log(
+  `OK: ${files.length} languages, ${models.length} models, ${recorded} recorded lines, ${tracked.length} tracked files.`,
+);

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Mummy can speak. `npm run voice` records her lines with Sarvam text to speech, and the game plays them, muffled until she comes closer. No lines are recorded yet, so for now she still talks in bubbles only.
+
 ## 0.2.0, 25 December 2026
 
 ### Added

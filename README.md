@@ -99,7 +99,7 @@ These are drafts. If your mother would never say it that way, [please fix it](do
 
 ## Run it
 
-You need Node 20 or newer. There is nothing to install and nothing to build.
+You need Node 20.12 or newer. There is nothing to install and nothing to build.
 
 ```bash
 git clone https://github.com/guglxni/raat-ke-2-baje.git
@@ -121,7 +121,7 @@ The game picks a level for your device and steps down by itself if frames are sl
 
 ### Check your Sarvam key
 
-The game does not need a key yet. To confirm that yours works:
+The game never needs a key. Only recording Mummy's voice does. To confirm that yours works:
 
 ```bash
 cp .env.example .env          # then paste your key into .env
@@ -129,6 +129,18 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python hello_sarvam.py
 ```
+
+### Record Mummy's voice
+
+Add your key and a speaker name to `.env`, then:
+
+```bash
+npm run voice -- --list          # what is missing, without calling Sarvam
+npm run voice -- hi --try=a,b,c  # hear one line from each speaker first
+npm run voice -- hi              # record Hindi; with no language, all 11
+```
+
+[docs/SARVAM.md](docs/SARVAM.md#mummys-voice) has the settings.
 
 `.env` is ignored by git. Never put a key in anything under `web/`, because everyone who opens the page can read it.
 
@@ -140,16 +152,16 @@ python hello_sarvam.py
 | Three questions, suspicion, story memory, three endings | Working                         |
 | 11 languages                                            | Working, drafts                 |
 | One Sarvam chat call from Python                        | Written, not yet run with a key |
-| Mummy's voice (Sarvam text to speech)                   | Planned                         |
+| Mummy's voice (Sarvam text to speech)                   | Built, no lines recorded yet    |
 | Speaking your own excuse (Sarvam speech to text)        | Planned                         |
 | Mummy replying to what you really said (Sarvam chat)    | Planned                         |
 | Sharing the recording of your worst excuse              | Planned                         |
 
-Mummy's lines are scripted for now. [docs/SARVAM.md](docs/SARVAM.md) explains how each Sarvam product fits, and what the game does when one is slow or down.
+Mummy's lines are scripted for now, and she speaks the ones that have been recorded. [docs/SARVAM.md](docs/SARVAM.md) explains how each Sarvam product fits, and what the game does when one is slow or down.
 
 ## How it is built
 
-Plain HTML, CSS and JavaScript modules. No framework, no bundler, no image files and no sound files.
+Plain HTML, CSS and JavaScript modules. No framework, no bundler, no image files, and no sound files except Mummy's recorded lines.
 
 ```mermaid
 flowchart LR
@@ -166,7 +178,8 @@ flowchart LR
 
 - **Props are code.** Each dabba, cooker and matka is a short [Sculta](https://github.com/wrong-nebula/sculta) script in `models/`, exported to GLB.
 - **Surfaces are drawn, not downloaded.** Tiles, curtains, calendar and skyline are painted on a canvas as the game loads.
-- **Sound is synthesised.** Clangs, the cooker whistle, the meow and the tiptoe tune all come from WebAudio. The tune speeds up with suspicion.
+- **Mummy is recorded once.** `npm run voice` turns her lines into MP3 files with Sarvam text to speech. The game plays those files, so players need no key and wait for nothing.
+- **Other sound is synthesised.** Clangs, the cooker whistle, the meow and the tiptoe tune all come from WebAudio. The tune speeds up with suspicion.
 - **Physics is optional.** Rapier loads in the background. If it fails, falling things follow a simple arc and the game carries on.
 
 Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the turn loop, the language pack format and the rendering tiers.
@@ -177,7 +190,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the turn loop, the languag
 npm install                      # test tools only; the game itself needs none
 npx playwright install chromium
 npm run check                    # language packs, files, syntax, leaked keys, formatting
-npm test                         # plays three full games, one per ending
+npm test                         # Mummy's voice with stand-in tones, then three full games
 npm test -- --all                # plays every language on a 360 px phone screen
 ```
 
@@ -193,10 +206,11 @@ Not covered: real phones, frame rate, and how it sounds.
 | `web/js/`         | Our code                                                          |
 | `web/lang/`       | One JSON file per language                                        |
 | `web/models/`     | Exported props                                                    |
+| `web/voice/`      | Mummy's recorded lines, and the index that finds them             |
 | `web/vendor/`     | Third-party libraries and fonts, with licences                    |
 | `models/`         | Sculta source for every prop. `npm run models` exports them       |
-| `tools/`          | Local server, checks and model export                             |
-| `tests/`          | Browser playthrough                                               |
+| `tools/`          | Local server, checks, model export and voice recorder             |
+| `tests/`          | Browser playthroughs                                              |
 | `docs/`           | Architecture, Sarvam plan and translation guide                   |
 | `hello_sarvam.py` | One Sarvam chat call                                              |
 | `.mcp.json`       | Adds the official Sarvam MCP server to Claude Code. No key inside |

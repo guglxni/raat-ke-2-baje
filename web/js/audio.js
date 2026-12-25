@@ -1,4 +1,4 @@
-// Every sound is synthesised in the browser, so there are no audio files to load.
+// Every sound except Mummy's voice is synthesised in the browser.
 let ctx,
   out,
   music,
@@ -112,6 +112,41 @@ function tiptoe() {
       at += 0.2 - tension * 0.07;
     }
   }, 80);
+}
+export const decode = (bytes) => ctx.decodeAudioData(bytes);
+// Plays Mummy's lines back to back, muffled by her door until she is near, with the tune turned down.
+export function playVoice(sounds, near) {
+  if (ctx?.state !== 'running') return null;
+  const door = ctx.createBiquadFilter(),
+    level = ctx.createGain(),
+    start = ctx.currentTime + 0.05;
+  door.type = 'lowpass';
+  door.frequency.value = 2200 * 5 ** Math.max(0, Math.min(1, near));
+  level.gain.value = 1.5;
+  door.connect(level).connect(out);
+  let at = start;
+  const sources = sounds.map((buffer) => {
+    const s = ctx.createBufferSource();
+    s.buffer = buffer;
+    s.connect(door);
+    s.start(at);
+    at += buffer.duration + 0.08;
+    return s;
+  });
+  const g = music.gain;
+  g.cancelScheduledValues(0);
+  g.setTargetAtTime(0.15, start, 0.08);
+  g.setTargetAtTime(0.5, at, 0.4);
+  return {
+    ms: (at - ctx.currentTime) * 1000,
+    stop() {
+      if (ctx.currentTime >= at) return;
+      level.gain.setTargetAtTime(0, ctx.currentTime, 0.03); // a short fade, so it does not click
+      sources.forEach((s) => s.stop(ctx.currentTime + 0.15));
+      g.cancelScheduledValues(0);
+      g.setTargetAtTime(0.5, ctx.currentTime, 0.4);
+    },
+  };
 }
 const ready =
   (f) =>

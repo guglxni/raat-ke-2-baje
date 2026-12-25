@@ -1,5 +1,6 @@
 import { createScene } from './kitchen.js';
 import { startAudio, setMuted, setTension, sfx } from './audio.js';
+import { loadVoice, speak, hushVoice } from './voice.js';
 
 const LANGS = ['hi', 'en', 'kn', 'ta', 'te', 'ml', 'mr', 'gu', 'bn', 'pa', 'od'];
 const LIMIT = 75; // suspicion at which Mummy switches the light on
@@ -31,6 +32,7 @@ const [world, packs] = await Promise.all([
   ),
 ]);
 let L = packs.hi,
+  lang = 'hi',
   state = 'menu',
   round = 0,
   shak = 0,
@@ -52,6 +54,7 @@ import('./physics.js')
 // ---------- words on screen ----------
 function setLanguage(l) {
   L = packs[l];
+  lang = l;
   document.documentElement.lang = L.code;
   document.title = L.ui.title;
   [...$('langs').children].forEach((b) => b.setAttribute('aria-pressed', b.dataset.l === l));
@@ -130,7 +133,14 @@ function say(who, text, mood = '') {
   place();
   sfx.pop();
 }
+// Mummy says her lines out loud if they are recorded. Resolves when they have been read and heard.
+function mummySays(lines, mood, near, least = 0) {
+  const text = lines.join(' ');
+  say('mum', text, mood);
+  return wait(Math.max(least || readTime(text), speak(lines, near) + 250));
+}
 function hush() {
+  hushVoice();
   $('bubble').hidden = true;
   anchor = null;
 }
@@ -279,10 +289,11 @@ async function encounter() {
   world.S.want = Math.max(world.S.want, 0.3);
   world.focus(world.doorFocus, 1.22);
   const Q = L.rounds[round];
-  say('mum', Q.ask, moodOf());
+  mummySays([Q.ask], moodOf(), shak / LIMIT); // you may answer before she finishes
   await wait(750);
   const pick = await askExcuse(Q.excuses);
   if (gone()) return;
+  hushVoice(); // an answer cuts her off
   if (pick) {
     world.kid.S.mood = 'talk';
     world.focus(world.kidFocus(), 1.4);
@@ -306,16 +317,15 @@ async function encounter() {
   if (gone()) return; // the pause while she thinks
   const changed = pick && pick.story !== 'truth' && story && pick.story !== story;
   setShak(shak + (pick ? pick.shak + (changed ? 12 : 0) : 25), true);
-  const line = pick ? (changed ? L.changed + ' ' : '') + pick.reply : L.silent;
+  const lines = pick ? [...(changed ? [L.changed] : []), pick.reply] : [L.silent];
   if (pick) story = pick.story;
-  said.push([pick ? pick.story : 'quiet', pick ? pick.say : '…', line]);
+  said.push([pick ? pick.story : 'quiet', pick ? pick.say : '…', lines.join(' ')]);
   world.S.wag = shak > LIMIT * 0.5 ? 1 : 0;
   if (shak >= LIMIT) {
     sfx.sting();
     world.shake(0.5);
   }
-  say('mum', line, moodOf());
-  await wait(readTime(line));
+  await mummySays(lines, moodOf(), 0.4 + (0.6 * shak) / LIMIT);
   if (gone()) return;
   world.S.wag = 0;
   setClock(minute + 4 + round);
@@ -348,12 +358,12 @@ function nextGoal() {
 }
 async function lose(gone) {
   state = 'end';
-  say('mum', L.caught, 'shout');
+  const heard = mummySays([L.caught], 'shout', 1, 3450);
   world.focus(world.doorFocus, 1.5);
   world.lightsOn();
   await wait(1150);
   sfx.click();
-  await wait(2300);
+  await heard;
   if (gone()) return;
   hush();
   $('danger').className = '';
@@ -381,6 +391,7 @@ async function begin() {
   state = 'opening';
   run++;
   startAudio();
+  loadVoice(lang);
   sfx.tap();
   await iris(true);
   round = 0;

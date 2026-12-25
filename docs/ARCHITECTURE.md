@@ -4,18 +4,19 @@ The game is a static site. `web/index.html` loads `web/js/main.js`, which loads 
 
 ## Modules
 
-| File          | Job                                                            | Knows about                |
-| ------------- | -------------------------------------------------------------- | -------------------------- |
-| `main.js`     | Turns, suspicion, input, every word on screen                  | The world API and `audio`  |
-| `kitchen.js`  | Room, light, camera, picture quality, movement round furniture | Characters, `fx`, textures |
-| `kid.js`      | The kid: hop, moods, eyes, blanket                             | `util`                     |
-| `mummy.js`    | Her silhouette in the doorway                                  | `util`                     |
-| `cat.js`      | Sleeps on the fridge, stares when blamed                       | `util`                     |
-| `fx.js`       | Steam, sparks, confetti, moonbeam and dust                     | `util`                     |
-| `physics.js`  | Rapier world for the dabba, lid, packets and glass             | Nothing else               |
-| `textures.js` | Surfaces painted on a canvas                                   | `util`                     |
-| `audio.js`    | All sound                                                      | Nothing else               |
-| `util.js`     | Materials, mesh helpers, a damped spring                       | three.js                   |
+| File          | Job                                                            | Knows about                        |
+| ------------- | -------------------------------------------------------------- | ---------------------------------- |
+| `main.js`     | Turns, suspicion, input, every word on screen                  | The world API, `audio` and `voice` |
+| `kitchen.js`  | Room, light, camera, picture quality, movement round furniture | Characters, `fx`, textures         |
+| `kid.js`      | The kid: hop, moods, eyes, blanket                             | `util`                             |
+| `mummy.js`    | Her silhouette in the doorway                                  | `util`                             |
+| `cat.js`      | Sleeps on the fridge, stares when blamed                       | `util`                             |
+| `fx.js`       | Steam, sparks, confetti, moonbeam and dust                     | `util`                             |
+| `physics.js`  | Rapier world for the dabba, lid, packets and glass             | Nothing else                       |
+| `textures.js` | Surfaces painted on a canvas                                   | `util`                             |
+| `audio.js`    | All sound                                                      | Nothing else                       |
+| `voice.js`    | Finds and plays Mummy's recorded lines                         | `audio`                            |
+| `util.js`     | Materials, mesh helpers, a damped spring                       | three.js                           |
 
 `main.js` never touches three.js objects directly. It calls the object that `createScene()` returns: `moveTo`, `mark`, `dropDabba`, `dropGlass`, `cook`, `serve`, `lightsOn`, `focus`, `shake`, `screen` and `reset`. A different renderer could replace `kitchen.js` by offering the same calls.
 
@@ -38,7 +39,7 @@ One question, in order:
 2. Mummy asks. Three excuses appear in random order and an 8 second match starts burning.
 3. The player picks, or the match burns out.
 4. Four footsteps. This pause is deliberate: it is the joke's timing, and later it hides the network call.
-5. Suspicion changes and Mummy replies.
+5. Suspicion changes and Mummy replies. If the line is recorded, the game waits for her to finish it.
 
 Each game has a run number. Every step checks that its run is still the current one, so an old game can never speak into a new one.
 
