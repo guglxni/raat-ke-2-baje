@@ -1,0 +1,215 @@
+<div align="center">
+
+<img src="docs/media/banner.webp" alt="Raat Ke 2 Baje: a kid in a red blanket stands in a moonlit kitchen while light glows under Mummy's door" width="100%">
+
+# Raat Ke 2 Baje
+
+**It is 2 AM and you are hungry. Sneak through the kitchen, make noodles, and talk your way past Mummy.**
+<br>
+A 3D browser comedy in 11 languages, built for the Sarvam Year-End Hackathon 2026.
+
+[![CI](https://github.com/guglxni/raat-ke-2-baje/actions/workflows/ci.yml/badge.svg)](https://github.com/guglxni/raat-ke-2-baje/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-b8442c.svg)](LICENSE)
+[![Languages](https://img.shields.io/badge/languages-11-247b76.svg)](#languages)
+[![three.js](https://img.shields.io/badge/three.js-0.187-17606b.svg)](https://threejs.org)
+[![No build step](https://img.shields.io/badge/build%20step-none-d99a34.svg)](#run-it)
+
+[Run it](#run-it) · [How to play](#how-to-play) · [Architecture](docs/ARCHITECTURE.md) · [Sarvam plan](docs/SARVAM.md) · [Fix a translation](docs/TRANSLATING.md)
+
+</div>
+
+![A short clip: the kid hops to the shelf, a dabba falls, Mummy asks who is there, and the kid blames the cat](docs/media/gameplay.webp)
+
+## Contents
+
+- [Why this game](#why-this-game)
+- [How to play](#how-to-play)
+- [Screens](#screens)
+- [Languages](#languages)
+- [Run it](#run-it)
+- [What works today](#what-works-today)
+- [How it is built](#how-it-is-built)
+- [Tests](#tests)
+- [Repository layout](#repository-layout)
+- [Contributing](#contributing)
+- [Credits and licence](#credits-and-licence)
+
+## Why this game
+
+Almost every Indian house has the same 2 AM story: one steel dabba, one loud clang, and one question from the next room. The funny part is never the noodles. It is the excuse, and how it sounds in your own language.
+
+So the game is about excuses. Mummy remembers what you told her. Change your story and she notices. Tell the truth and she might just ask for two packets.
+
+## How to play
+
+1. **Walk.** Tap the floor, or use the arrow keys or WASD. A glowing ring marks the next thing to fetch.
+2. **Something falls.** It always does.
+3. **Answer Mummy** before the matchstick burns out. Tap an excuse, or press 1, 2 or 3.
+4. **Watch her face.** Asleep, awake, angry. At 75 suspicion the light comes on.
+
+| What you do                           | What it costs                   |
+| ------------------------------------- | ------------------------------- |
+| Ask for water                         | A little suspicion              |
+| Say you are studying                  | More                            |
+| Blame the cat                         | The most, and the cat hears you |
+| Change your story between questions   | 12 extra                        |
+| Say nothing until the match burns out | 25                              |
+| Tell the truth at the last question   | Suspicion goes down             |
+
+There are three endings: caught, got away with it, and the two-packet win.
+
+## Screens
+
+<table>
+<tr>
+<td width="50%"><img src="docs/media/question.webp" alt="Mummy asks who dropped the dabba, with three excuses to pick from"><br><sub><b>The question.</b> Three excuses and a burning matchstick.</sub></td>
+<td width="50%"><img src="docs/media/shout.webp" alt="Mummy shouts in a jagged yellow bubble while the screen edges turn red"><br><sub><b>One cat too many.</b> Suspicion is past the limit.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/media/caught.webp" alt="The Caught card lists every excuse and Mummy's reply"><br><sub><b>Caught.</b> Your excuses, read back to you.</sub></td>
+<td><img src="docs/media/menu.webp" alt="The title card with eleven language buttons"><br><sub><b>The menu.</b> All 11 languages, one tap each.</sub></td>
+</tr>
+</table>
+
+<p align="center">
+<img src="docs/media/phone-tamil.webp" alt="The game on a phone in Tamil" width="31%">
+<img src="docs/media/phone-bengali.webp" alt="The game on a phone in Bengali" width="31%">
+<img src="docs/media/phone-kannada.webp" alt="The game on a phone in Kannada" width="31%">
+</p>
+
+## Languages
+
+Every word on screen and every line of dialogue is written in each language, not translated on the fly.
+
+| Language  | File                          | Checked by a native speaker |
+| --------- | ----------------------------- | --------------------------- |
+| Hindi     | [`hi.json`](web/lang/hi.json) | Not yet                     |
+| English   | [`en.json`](web/lang/en.json) | Not yet                     |
+| Kannada   | [`kn.json`](web/lang/kn.json) | Not yet                     |
+| Tamil     | [`ta.json`](web/lang/ta.json) | Not yet                     |
+| Telugu    | [`te.json`](web/lang/te.json) | Not yet                     |
+| Malayalam | [`ml.json`](web/lang/ml.json) | Not yet                     |
+| Marathi   | [`mr.json`](web/lang/mr.json) | Not yet                     |
+| Gujarati  | [`gu.json`](web/lang/gu.json) | Not yet                     |
+| Bengali   | [`bn.json`](web/lang/bn.json) | Not yet                     |
+| Punjabi   | [`pa.json`](web/lang/pa.json) | Not yet                     |
+| Odia      | [`od.json`](web/lang/od.json) | Not yet                     |
+
+These are drafts. If your mother would never say it that way, [please fix it](docs/TRANSLATING.md).
+
+## Run it
+
+You need Node 20 or newer. There is nothing to install and nothing to build.
+
+```bash
+git clone https://github.com/guglxni/raat-ke-2-baje.git
+cd raat-ke-2-baje
+npm start
+```
+
+Open <http://localhost:8000>. To try it on your phone, run `HOST=0.0.0.0 npm start` and open your computer's address on the same Wi-Fi. Any static file server pointed at `web/` works too.
+
+### Picture quality
+
+The game picks a level for your device and steps down by itself if frames are slow. You can also force one:
+
+| Address | What you get                                              |
+| ------- | --------------------------------------------------------- |
+| `/?q=2` | Everything: glow, soft contact shadows, film grain        |
+| `/?q=1` | Glow and grain, no contact shadows. The default on phones |
+| `/?q=0` | Plain rendering, for old devices                          |
+
+### Check your Sarvam key
+
+The game does not need a key yet. To confirm that yours works:
+
+```bash
+cp .env.example .env          # then paste your key into .env
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python hello_sarvam.py
+```
+
+`.env` is ignored by git. Never put a key in anything under `web/`, because everyone who opens the page can read it.
+
+## What works today
+
+| Part                                                    | State                           |
+| ------------------------------------------------------- | ------------------------------- |
+| 3D kitchen, characters, falling things, sound           | Working                         |
+| Three questions, suspicion, story memory, three endings | Working                         |
+| 11 languages                                            | Working, drafts                 |
+| One Sarvam chat call from Python                        | Written, not yet run with a key |
+| Mummy's voice (Sarvam text to speech)                   | Planned                         |
+| Speaking your own excuse (Sarvam speech to text)        | Planned                         |
+| Mummy replying to what you really said (Sarvam chat)    | Planned                         |
+| Sharing the recording of your worst excuse              | Planned                         |
+
+Mummy's lines are scripted for now. [docs/SARVAM.md](docs/SARVAM.md) explains how each Sarvam product fits, and what the game does when one is slow or down.
+
+## How it is built
+
+Plain HTML, CSS and JavaScript modules. No framework, no bundler, no image files and no sound files.
+
+```mermaid
+flowchart LR
+  P([Player]) -->|tap or key| M[main.js<br/>turns, suspicion, words]
+  L[(lang/*.json<br/>11 packs)] --> M
+  M -->|move, drop, cook| K[kitchen.js<br/>room, light, camera]
+  G[(models/*.glb<br/>16 props)] --> K
+  T[textures.js<br/>painted on canvas] --> K
+  K --- C[kid.js, mummy.js, cat.js]
+  K --- F[fx.js<br/>steam, dust, sparks]
+  K -.->|if it loads| R[physics.js<br/>Rapier]
+  M --> A[audio.js<br/>synthesised sound]
+```
+
+- **Props are code.** Each dabba, cooker and matka is a short [Sculta](https://github.com/wrong-nebula/sculta) script in `models/`, exported to GLB.
+- **Surfaces are drawn, not downloaded.** Tiles, curtains, calendar and skyline are painted on a canvas as the game loads.
+- **Sound is synthesised.** Clangs, the cooker whistle, the meow and the tiptoe tune all come from WebAudio. The tune speeds up with suspicion.
+- **Physics is optional.** Rapier loads in the background. If it fails, falling things follow a simple arc and the game carries on.
+
+Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the turn loop, the language pack format and the rendering tiers.
+
+## Tests
+
+```bash
+npm install                      # test tools only; the game itself needs none
+npx playwright install chromium
+npm run check                    # language packs, files, syntax, leaked keys, formatting
+npm test                         # plays three full games, one per ending
+npm test -- --all                # plays every language on a 360 px phone screen
+```
+
+The playthrough opens a real browser, walks the kid to each spot, answers Mummy, and fails if the ending is wrong, a word is cut off or anything reaches the error console. GitHub Actions runs both on every push.
+
+Not covered: real phones, frame rate, and how it sounds.
+
+## Repository layout
+
+| Path              | What it holds                                                     |
+| ----------------- | ----------------------------------------------------------------- |
+| `web/`            | The whole game. Deploy this folder as it is                       |
+| `web/js/`         | Our code                                                          |
+| `web/lang/`       | One JSON file per language                                        |
+| `web/models/`     | Exported props                                                    |
+| `web/vendor/`     | Third-party libraries and fonts, with licences                    |
+| `models/`         | Sculta source for every prop. `npm run models` exports them       |
+| `tools/`          | Local server, checks and model export                             |
+| `tests/`          | Browser playthrough                                               |
+| `docs/`           | Architecture, Sarvam plan and translation guide                   |
+| `hello_sarvam.py` | One Sarvam chat call                                              |
+| `.mcp.json`       | Adds the official Sarvam MCP server to Claude Code. No key inside |
+| `AGENTS.md`       | Rules for AI coding agents working here                           |
+
+## Contributing
+
+Native speakers are the most useful people here. Start with [docs/TRANSLATING.md](docs/TRANSLATING.md); you can fix a line in the browser without installing anything. For code, see [CONTRIBUTING.md](CONTRIBUTING.md). For anything about keys or security, see [SECURITY.md](SECURITY.md).
+
+## Credits and licence
+
+Made by [Aaryan Guglani](https://github.com/guglxni) with help from Claude. Code, props and writing are under the [MIT licence](LICENSE).
+
+The game stands on three.js, postprocessing, n8ao, Rapier, Sculta and Ek Type's Baloo 2 fonts. Versions and licences are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+This is an independent hackathon entry. It is not made or endorsed by Sarvam AI.

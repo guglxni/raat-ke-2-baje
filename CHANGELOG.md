@@ -1,0 +1,22 @@
+# Changelog
+
+## 0.2.0, 25 December 2026
+
+### Added
+
+- 16 kitchen props modelled in Sculta: dabba, cooker, kadhai, stove, fridge, gas cylinder, matka and more.
+- Moonlight through the window bars, glow, contact shadows and three picture-quality levels.
+- Falling things with real physics, and a simple fallback when physics can't load.
+- A kid with moods, a cat with opinions, and Mummy's silhouette in the doorway.
+- Mummy's face as the suspicion meter, a burning matchstick timer, shouting bubbles, and a recap of your excuses.
+- A tiptoe tune that speeds up with suspicion, and a mute button.
+- Browser playthrough tests, project checks and documentation.
+
+### Fixed
+
+- The kid no longer flops over when a new game starts.
+- The top bar no longer runs off the edge of 360 px phones.
+
+## 0.1.0, 25 December 2026
+
+- First playable version: three questions, suspicion, three endings and 11 languages.
