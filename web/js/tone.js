@@ -115,13 +115,15 @@ export function judge(voice, usual = null) {
 }
 
 // Listens to one answer. `onAudio` is the microphone's: it calls back with (samples, rate) and returns a way
-// to stop. The function you get back ends the listening and says which tone it heard, or null.
+// to stop. The function you get back ends the listening. Tell it whether the answer was spoken, because
+// a room with the television on is not an answer, and it says which tone it heard, or null.
 const usualLevels = []; // how loud this player's normal answers were, kept until the page closes
 export function listenForTone(onAudio) {
   let ear = null;
   const stop = onAudio((samples, rate) => (ear ??= createTone(rate)).push(samples));
-  return () => {
+  return (spoken) => {
     stop();
+    if (!spoken) return null;
     const voice = ear?.finish() ?? null,
       tone = judge(voice, usualLevels.length ? at(usualLevels, 0.5) : null);
     if (tone === 'steady' || tone === 'shaky') usualLevels.push(voice.level);

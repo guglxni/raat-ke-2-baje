@@ -3,10 +3,26 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { serve } from '../tools/serve.mjs';
-import { languages } from '../tools/voice.mjs';
+import { languages, readPack } from '../tools/voice.mjs';
+
+// Plain: a buzz with a voice's pitch. Whisper: noise. Shout: the buzz, far too loud. Each after a silence.
+const MIC = `
+  export const openMic = async () => {}, closeMic = () => {};
+  export function onAudio(callback) {
+    const rate = 48000, x = new Float32Array(rate * 2);
+    for (let i = rate / 2; i < x.length; i++) {
+      const buzz = Math.sin(i * 0.029) + Math.sin(i * 0.058) / 2;
+      x[i] = window.answer === 'whisper' ? Math.random() * 0.1 - 0.05 : buzz * (window.answer === 'shout' ? 0.6 : 0.1);
+    }
+    callback(x, rate);
+    return () => {};
+  }`;
 
 const { server, url } = await serve(0);
-const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_PATH || undefined,
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+});
 try {
   const page = await browser.newPage();
   await page.goto(`${url}/lang/en.json`); // any page from the server will do
@@ -80,6 +96,47 @@ try {
       lang,
     );
   console.log(`ok   tone of voice in ${languages().length} languages`);
+
+  // A whole game with a stand-in microphone. Every answer counts as spoken, and `answer` is what it heard.
+  const game = await browser.newPage({ viewport: { width: 360, height: 700 } });
+  const errors = [];
+  game.on('pageerror', (e) => errors.push(e.message));
+  const pack = readPack('en');
+  for (const r of pack.rounds) for (const e of r.excuses) e.spoken = true;
+  await game.route('**/lang/en.json', (r) => r.fulfill({ json: pack }));
+  await game.route('**/js/mic.js', (r) => r.fulfill({ contentType: 'text/javascript', body: MIC }));
+  await game.goto(`${url}/?q=0`);
+  await game.waitForFunction(() => window.game?.state === 'menu', null, { timeout: 90_000 });
+  await game.click('[data-l=en]');
+  await game.click('#go');
+  const shak = [];
+  for (const [i, [story, voice]] of [
+    ['water', 'plain'],
+    ['water', 'whisper'],
+    ['water', 'shout'],
+  ].entries()) {
+    await game.waitForFunction(() => window.game.state === 'walk', null, { timeout: 90_000 });
+    await game.evaluate(
+      async ([n, voice]) => {
+        window.answer = voice;
+        const { STATIONS } = await import('./js/kitchen.js');
+        window.game.world.moveTo(STATIONS[n].x, STATIONS[n].z);
+      },
+      [i, voice],
+    );
+    await game.waitForSelector('#excuses:not([hidden])', { timeout: 90_000 });
+    const before = await game.evaluate(() => window.game.shak);
+    await game.evaluate((s) => document.querySelector(`#buttons [data-s=${s}]`).click(), story);
+    await game.waitForFunction((b) => window.game.shak !== b, before, { timeout: 90_000 });
+    shak.push((await game.evaluate(() => window.game.shak)) - before);
+  }
+  await game.waitForSelector('#card:not([hidden])', { timeout: 90_000 });
+  assert.deepEqual(shak, [10 - 4, 8 + 4, 10 + 12], 'the tone moves her suspicion');
+  const recap = await game.locator('#recap i').allTextContents();
+  for (const [i, tone] of ['steady', 'whisper', 'shout'].entries())
+    assert.ok(recap[i].startsWith(pack.tone[tone]), `she remarks on it: ${recap[i]}`);
+  assert.deepEqual(errors, []);
+  console.log('ok   tone of voice in the game');
 } finally {
   await browser.close();
   server.close();

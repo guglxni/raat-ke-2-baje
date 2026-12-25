@@ -1,6 +1,8 @@
 import { createScene } from './kitchen.js';
 import { startAudio, setMuted, setTension, sfx } from './audio.js';
 import { loadVoice, speak, hushVoice } from './voice.js';
+import { onAudio } from './mic.js';
+import { listenForTone, TONE_SHAK } from './tone.js';
 
 const LANGS = ['hi', 'en', 'kn', 'ta', 'te', 'ml', 'mr', 'gu', 'bn', 'pa', 'od'];
 const LIMIT = 75; // suspicion at which Mummy switches the light on
@@ -40,6 +42,7 @@ let L = packs.hi,
   anchor = null,
   minute = 0,
   said = [],
+  remarked = new Set(), // tones Mummy has already commented on in this game
   run = 0;
 world.hooks.hop = sfx.hop;
 world.hooks.hit = (v) => {
@@ -291,7 +294,9 @@ async function encounter() {
   const Q = L.rounds[round];
   mummySays([Q.ask], moodOf(), shak / LIMIT); // you may answer before she finishes
   await wait(750);
+  const toneHeard = listenForTone(onAudio);
   const pick = await askExcuse(Q.excuses);
+  const tone = toneHeard(pick?.spoken); // a tapped answer has no tone
   if (gone()) return;
   hushVoice(); // an answer cuts her off
   if (pick) {
@@ -316,8 +321,12 @@ async function encounter() {
   }
   if (gone()) return; // the pause while she thinks
   const changed = pick && pick.story !== 'truth' && story && pick.story !== story;
-  setShak(shak + (pick ? pick.shak + (changed ? 12 : 0) : 25), true);
-  const lines = pick ? [...(changed ? [L.changed] : []), pick.reply] : [L.silent];
+  setShak(shak + (pick ? pick.shak + (changed ? 12 : 0) + (TONE_SHAK[tone] ?? 0) : 25), true);
+  const remark = tone && !changed && !remarked.has(tone);
+  if (remark) remarked.add(tone);
+  const lines = pick
+    ? [...(changed ? [L.changed] : []), ...(remark ? [L.tone[tone]] : []), pick.reply]
+    : [L.silent];
   if (pick) story = pick.story;
   said.push([pick ? pick.story : 'quiet', pick ? pick.say : '…', lines.join(' ')]);
   world.S.wag = shak > LIMIT * 0.5 ? 1 : 0;
@@ -397,6 +406,7 @@ async function begin() {
   round = 0;
   story = null;
   said = [];
+  remarked.clear();
   world.reset();
   setShak(12);
   setClock(0);
