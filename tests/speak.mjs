@@ -142,7 +142,7 @@ if (!real) {
   assert.equal(await from('6.6.6.9, 1.1.1.1:9', wav(1)), 429, 'made-up addresses do not help');
   assert.equal(await from('2.2.2.2:1', wav(9)), 200, 'another player is not held back');
   assert.equal(await from('3.3.3.3:1', wav(1)), 429, 'the allowance for today is used up');
-  assert.deepEqual(await (await fetch(`${online.url}/speech.json`)).json(), { ready: false });
+  assert.deepEqual(await (await fetch(`${online.url}/speech.json`)).json(), { ready: false, over: true });
   delete process.env.BEHIND_PROXY;
   delete process.env.LISTEN_MINUTES_A_DAY;
   online.server.close();

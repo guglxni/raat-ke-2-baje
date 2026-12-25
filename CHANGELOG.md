@@ -4,6 +4,8 @@
 
 ### Added
 
+- Online, speaking comes in turns: 15 minutes each, a few a day. Tapping is never limited. Judges can get a link without limits.
+- Players can sign in with a code sent by email to get more turns. It is off until the server is set up for it.
 - You can say your excuse aloud. The one you are saying lights up word by word, then becomes your answer. It needs `npm start` with a Sarvam key; without one, the game is tapped as before.
 - Mummy hears how you say it. Whispering, stumbling and shouting raise her suspicion, and a steady voice lowers it.
 - Mummy can speak. `npm run voice` records her lines with Sarvam text to speech, and the game plays them, muffled until she comes closer. All 209 lines are recorded, in all 11 languages.

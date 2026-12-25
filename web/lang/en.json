@@ -8,6 +8,21 @@
     "speak": "Say your excuses aloud", "listen": "Now say one aloud!",
     "unheard": "Didn't catch that. Say it again", "noMic": "No mic. Tap one instead"
   },
+  "account": {
+    "turns": "Speaking turns left today",
+    "over": "No speaking left today. You can still tap.",
+    "more": "Sign in for more turns",
+    "email": "Your email",
+    "send": "Send code",
+    "code": "6-digit code",
+    "enter": "Sign in",
+    "sent": "Code sent. Check spam too.",
+    "wrong": "Wrong or old code. Try again.",
+    "busy": "Can't send now. Try again later.",
+    "out": "Sign out",
+    "note": "Only used to send your code.",
+    "mail": "Enter this code in the game. It works for 10 minutes. If you did not ask for it, ignore this mail."
+  },
   "goals": ["Grab the noodle dabba", "Get water from the matka", "Light the stove"],
   "rounds": [
     { "ask": "Who is there? Who dropped that dabba?", "excuses": [

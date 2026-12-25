@@ -13,6 +13,8 @@ These files are included in `web/vendor`, each with its full licence text beside
 
 `postprocessing.js`, `n8ao.js`, `rapier.js` and `pitchy.js` (which includes fft.js, MIT) are packed as single files for the browser. Their code is otherwise unchanged.
 
+The server uses [Better Auth](https://github.com/better-auth/better-auth) (1.7.32, MIT) when signing in is set up. It is installed from npm and never sent to the browser.
+
 Used while building, and not shipped with the game:
 
 - [Sculta](https://github.com/wrong-nebula/sculta), for modelling the props

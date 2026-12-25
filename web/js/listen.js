@@ -9,13 +9,13 @@ const EVERY_MS = 450; // between clips
 const LONGEST = 20 * RATE;
 let liveWorks = 'WebSocket' in window;
 
-// True when a server with a key is behind this page. A plain static host answers no.
+// What the server behind this page says about speaking. A plain static host says that it is not ready.
 export const canListen = async () => {
-  if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return false;
+  if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return null;
   try {
-    return (await (await fetch('speech.json')).json()).ready === true;
+    return await (await fetch('speech.json')).json();
   } catch {
-    return false;
+    return null;
   }
 };
 

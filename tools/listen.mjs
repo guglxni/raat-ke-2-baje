@@ -4,6 +4,7 @@
 //   /listen?lang=hi as a POST (WAV)  one clip, for networks and hosts that do not pass WebSockets on
 import http from 'node:http';
 import https from 'node:https';
+import { address, createPlayers } from './players.mjs';
 
 const SARVAM = 'https://api.sarvam.ai';
 const LONGEST_MS = 25_000; // one answer, with room to spare
@@ -26,32 +27,18 @@ const CODES = {
   od: 'od-IN',
 };
 
-export function createListener({ upstream = SARVAM, perMinute = PER_MINUTE } = {}) {
+export function createListener({
+  upstream = SARVAM,
+  perMinute = PER_MINUTE,
+  players = createPlayers(),
+} = {}) {
   const key = () => process.env.SARVAM_API_KEY;
   const model = () => process.env.SARVAM_STT_MODEL;
   const seen = new Map();
-  // LISTEN_MINUTES_A_DAY caps the sound sent to Sarvam for all players together. Without it there is no cap.
-  const allowed = () => Number(process.env.LISTEN_MINUTES_A_DAY || Infinity) * 60;
-  let day = '',
-    used = 0; // seconds
-  const spent = () => {
-    const today = new Date().toISOString().slice(0, 10);
-    if (day !== today) [day, used] = [today, 0];
-    return !(used < allowed());
-  };
-  // Behind a proxy every player seems to have the proxy's address. The proxy adds the real one last.
-  const address = (req) =>
-    process.env.BEHIND_PROXY
-      ? (req.headers['x-forwarded-for'] ?? '')
-          .split(',')
-          .at(-1)
-          .trim()
-          .replace(/^(\d+\.\d+\.\d+\.\d+|\[.*\]):\d+$/, '$1')
-      : req.socket.remoteAddress;
   setInterval(() => seen.clear(), 60_000).unref();
 
-  // Returns the language, or the HTTP status that explains the refusal. Other sites must not spend this key.
-  function admit(req) {
+  // Returns the language and the player, or the HTTP status that explains the refusal. Other sites must not spend this key.
+  async function admit(req) {
     const url = new URL(req.url, 'http://localhost');
     const code =
       Object.hasOwn(CODES, url.searchParams.get('lang') ?? '') && CODES[url.searchParams.get('lang')];
@@ -65,7 +52,9 @@ export function createListener({ upstream = SARVAM, perMinute = PER_MINUTE } = {
     const who = address(req);
     const count = (seen.get(who) ?? 0) + 1;
     seen.set(who, count);
-    return count > perMinute || spent() ? { status: 429 } : { code };
+    if (count > perMinute) return { status: 429 };
+    const player = await players.who(req);
+    return players.enter(player) ? { code, player } : { status: 429 };
   }
 
   async function clip(req, res) {
@@ -73,7 +62,7 @@ export function createListener({ upstream = SARVAM, perMinute = PER_MINUTE } = {
       res
         .writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' })
         .end(JSON.stringify(body));
-    const { status, code } = req.method === 'POST' ? admit(req) : { status: 405 };
+    const { status, code, player } = req.method === 'POST' ? await admit(req) : { status: 405 };
     if (status) return reply(status);
     const parts = [];
     let size = 0;
@@ -84,7 +73,7 @@ export function createListener({ upstream = SARVAM, perMinute = PER_MINUTE } = {
     }
     if (size > LARGEST) return reply(413);
     if (!Buffer.concat(parts).subarray(20, 36).equals(FORMAT)) return reply(415);
-    used += Math.max(1, Math.ceil((size - 44) / BYTES_PER_SECOND)); // Sarvam rounds up too
+    players.spend(player, Math.max(1, Math.ceil((size - 44) / BYTES_PER_SECOND))); // Sarvam rounds up too
     const form = new FormData();
     form.set('file', new Blob(parts, { type: 'audio/wav' }), 'answer.wav');
     form.set('language_code', code);
@@ -104,12 +93,12 @@ export function createListener({ upstream = SARVAM, perMinute = PER_MINUTE } = {
   }
 
   // Joins the browser's socket to Sarvam's and adds the key on the way, so no WebSocket library is needed.
-  function live(req, socket, head) {
+  async function live(req, socket, head) {
     const refuse = (status) =>
       socket.end(`HTTP/1.1 ${status} ${http.STATUS_CODES[status]}\r\nconnection: close\r\n\r\n`);
     socket.on('error', () => socket.destroy());
     if (new URL(req.url, 'http://localhost').pathname !== '/listen') return refuse(404);
-    const { status, code } = admit(req);
+    const { status, code, player } = await admit(req);
     if (status) return refuse(status);
     const query = new URLSearchParams({
       language_code: code === 'od-IN' ? 'or-IN' : code, // the live service has its own code for Odia
@@ -153,8 +142,8 @@ export function createListener({ upstream = SARVAM, perMinute = PER_MINUTE } = {
       let sent = 0;
       socket.on('data', (d) => {
         sent += d.length;
-        used += d.length / BYTES_PER_SECOND;
-        if (sent > 1.5 * LARGEST || spent()) stop(); // faster than anybody can talk, or the day is used up
+        const more = players.spend(player, d.length / BYTES_PER_SECOND);
+        if (sent > 1.5 * LARGEST || !more) stop(); // faster than anybody can talk, or the turn or day is used up
       });
       socket.pipe(sarvam).pipe(socket);
     });
@@ -162,5 +151,18 @@ export function createListener({ upstream = SARVAM, perMinute = PER_MINUTE } = {
     out.end();
   }
 
-  return { ready: () => Boolean(key()) && !spent(), clip, live };
+  // What the page needs to know about the player: can they speak now, and how many turns are left.
+  async function status(req) {
+    const player = await players.who(req);
+    const left = players.left(player);
+    const over = Boolean(key()) && (left <= 0 || players.dayOver(player));
+    return {
+      ready: Boolean(key()) && !over,
+      ...(over && { over }),
+      ...(Number.isFinite(left) && { turns: left }),
+      ...(player.email && { email: player.email }),
+    };
+  }
+
+  return { status, clip, live, players };
 }

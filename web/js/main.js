@@ -2,7 +2,8 @@ import { createScene } from './kitchen.js';
 import { startAudio, setMuted, setTension, quieten, sfx } from './audio.js';
 import { loadVoice, speak, hushVoice } from './voice.js';
 import { openMic, closeMic, onAudio } from './mic.js';
-import { canListen, listen } from './listen.js';
+import { createAccount } from './account.js';
+import { listen } from './listen.js';
 import { match } from './match.js';
 import { listenForTone, TONE_SHAK } from './tone.js';
 
@@ -72,6 +73,7 @@ function setLanguage(l) {
   $('meter').setAttribute('aria-label', L.ui.meter);
   $('answerLabel').textContent = L.ui.answer;
   $('speak').children[1].textContent = L.ui.speak;
+  account.draw();
   if (state === 'menu') card('', L.ui.title, L.ui.intro, L.ui.start);
 }
 function card(kind, title, text, button) {
@@ -82,6 +84,7 @@ function card(kind, title, text, button) {
   $('go').textContent = button;
   $('langs').hidden = !!kind;
   $('speak').hidden = !canSpeak;
+  if (kind) account.refresh(); // that game may have been the last one of a turn
   $('recap').hidden = !kind;
   $('recap').replaceChildren(
     ...(kind ? said : []).map(([s, a, b], i) => {
@@ -553,10 +556,17 @@ $('speak').onclick = async () => {
     micOff();
   }
 };
-canListen().then((yes) => {
-  canSpeak = yes;
-  $('speak').hidden = !yes;
-});
+const account = createAccount(
+  () => L.account,
+  (yes) => {
+    canSpeak = yes;
+    $('speak').hidden = !yes;
+    if (yes || !speaking) return;
+    setSpeaking(false);
+    closeMic();
+  },
+);
+account.refresh();
 $('langs').append(
   ...LANGS.map((l) => {
     const b = document.createElement('button');
