@@ -68,6 +68,7 @@ A game starts at 12. The limit is 75 (`LIMIT` in `main.js`).
 | `goals`                            | Three tasks, in order                                   |
 | `rounds[].ask`                     | Mummy's question                                        |
 | `rounds[].excuses[]`               | `story`, `say` (you), `reply` (Mummy), `shak` (score)   |
+| `tone`                             | Mummy on how you said it: steady, whisper, shaky, shout |
 | `changed`, `silent`, `caught`      | Mummy when you switch story, say nothing, or go too far |
 | `end.lose`, `end.win`, `end.truth` | Title and one line for each ending                      |
 

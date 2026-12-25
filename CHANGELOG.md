@@ -4,7 +4,7 @@
 
 ### Added
 
-- Mummy can speak. `npm run voice` records her lines with Sarvam text to speech, and the game plays them, muffled until she comes closer. All 165 lines are recorded, in all 11 languages.
+- Mummy can speak. `npm run voice` records her lines with Sarvam text to speech, and the game plays them, muffled until she comes closer. All 209 lines are recorded, in all 11 languages.
 
 ## 0.2.0, 25 December 2026
 
