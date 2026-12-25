@@ -201,7 +201,7 @@ npm test                         # both voices with stand-ins, then three full g
 npm test -- --all                # plays every language on a 360 px phone screen
 ```
 
-The playthrough opens a real browser, walks the kid to each spot, answers Mummy, and fails if the ending is wrong, a word is cut off or anything reaches the error console. GitHub Actions runs both on every push.
+The playthrough opens a real browser, walks the kid to each spot, answers Mummy, and fails if the ending is wrong, a word is cut off or anything reaches the error console. GitHub Actions can run both too, started by hand from the Actions tab.
 
 Not covered: real people speaking, real phones, frame rate, and how it sounds.
 
