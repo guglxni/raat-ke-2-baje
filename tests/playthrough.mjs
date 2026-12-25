@@ -69,8 +69,8 @@ async function play({ lang, picks, end }) {
   await look('ending');
   const got = await page.getAttribute('#card', 'class');
   if (got !== end) issues.push(`expected the ${end} ending, got ${got}`);
-  if (end !== 'lose') await page.click('#levels button:nth-child(1)'); // the button said Next level
-  await page.click('#go'); // Play again
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/end-${lang}.png` });
+  await page.click(end === 'lose' ? '#go' : '#again'); // after a win the big button says Next level
   await state('menu');
   await page.waitForSelector('#langs:not([hidden])');
   await look('back at the menu');

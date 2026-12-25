@@ -90,6 +90,8 @@ function setLanguage(l) {
 const introOf = () => [L.ui.intro, L.building.intro, L.chit.intro][level],
   menu = () => card('', L.ui.title, introOf(), L.ui.start);
 function drawLevels() {
+  $('again').textContent = L.ui.again;
+  $('again').hidden = state !== 'end' || level === played; // otherwise the big button says it
   $('levels').replaceChildren(
     ...L.levels.names.map((name, i) => {
       const b = document.createElement('button');
@@ -649,6 +651,7 @@ const levels = createLevels({
 });
 
 // ---------- input ----------
+$('again').onclick = home;
 // After an ending this is Next level, or Play again.
 $('go').onclick = () => (state === 'end' && level === played ? home() : begin());
 let muted = false;

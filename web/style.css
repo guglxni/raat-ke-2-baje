@@ -955,6 +955,15 @@ svg .thick {
     transform 0.1s,
     box-shadow 0.1s;
 }
+#again {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 16px;
+  padding: 6px 14px;
+  border-radius: 14px;
+  background: var(--key);
+  font-size: 18px;
+}
 #go:hover {
   filter: brightness(1.08);
 }
