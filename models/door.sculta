@@ -1,0 +1,6 @@
+leaf = box(1.24,0.055,2.04,at=(0.62,0,1.02)) | cut(box(0.42,0.03,0.72,at=(0.33,-0.028,1.5))) | cut(box(0.42,0.03,0.72,at=(0.91,-0.028,1.5))) | cut(box(0.42,0.03,0.7,at=(0.33,-0.028,0.6))) | cut(box(0.42,0.03,0.7,at=(0.91,-0.028,0.6)))
+  | mat("wooddoor", color=(0.55,0.27,0.13), roughness=0.5)
+_f = box(0.34,0.03,0.62,at=(0,-0.016,0)) | bevel(sharp,0.012)
+fields = union([_f | move(x,0,z) for x in [0.33,0.91] for z in [0.6,1.5]]) | mat("wood2", color=(0.63,0.33,0.16), roughness=0.5)
+bolt = box(0.26,0.022,0.03,at=(1.06,-0.04,1.06)) | bevel(sharp,0.006) | add(cyl(0.012,0.06,segs=12,axis=y,at=(1.0,-0.06,1.06))) | mat("brass", color=(0.75,0.56,0.26), metallic=0.9, roughness=0.35)
+ringpull = torus(0.045,0.007,segs=28,rings=8) | rot(90,0,0) | move(1.08,-0.045,0.92) | mat("brass", color=(0.75,0.56,0.26), metallic=0.9, roughness=0.35)
