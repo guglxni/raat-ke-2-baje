@@ -1,7 +1,10 @@
+import { TONE_SHAK } from './tone.js';
+
 // The levels after Mummy's three questions. Each one works from files alone: anything that needs a server
 // has a scripted fallback. `game` is the set of tools that main.js shares: bubbles, meter, timer, endings.
 export function createLevels(game) {
   const { world, packs, sfx, $, wait } = game;
+  const toneOf = (pick) => TONE_SHAK[pick?.tone] ?? 0; // only an answer said aloud has a tone
   const shuffle = (list) => {
     const keyed = list.map((v) => [Math.random(), v]).sort(([a], [b]) => a - b);
     return keyed.map(([, v]) => v);
@@ -64,7 +67,7 @@ export function createLevels(game) {
         world.kid.S.mood = 'scared';
       }
       world.focus(world.windowFocus, 1.3);
-      game.setShak(game.shak + (right ? -4 : WRONG), true);
+      game.setShak(game.shak + (right ? -4 : WRONG) + toneOf(pick), true);
       if (!right) sfx.sting();
       const meaning = `${L.langs[l]}: ${right ? L.building.sleep : L.building.what}`;
       game.note(right ? 'talk' : 'quiet', `${L.langs[l]}: ${ask}`, L.rounds[i].ask);
@@ -181,7 +184,7 @@ export function createLevels(game) {
     }
     // Saying nothing leaves the blame where it was: on you.
     const reply = note ? note.reply : L.silent;
-    game.setShak(game.shak + (note ? note.shak : 70), true);
+    game.setShak(game.shak + (note ? note.shak + toneOf(note) : 70), true);
     game.note(note ? note.story : 'quiet', note ? note.say : '…', reply);
     await game.mummySays([reply], game.shak >= game.LIMIT ? 'shout' : '', 1);
     if (gone()) return;

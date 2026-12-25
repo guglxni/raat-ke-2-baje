@@ -8,8 +8,9 @@ Raat Ke 2 Baje is a static 3D browser game with one job: make a 2 AM kitchen rai
 | ------------------------- | ------------------------------------------------------ |
 | `npm start`               | Play at http://localhost:8000                          |
 | `npm run check`           | Language packs, files, syntax, leaked keys, formatting |
-| `npm test`                | Voice, the later levels, then one full game per ending |
+| `npm test`                | Voices, tone, later levels, then a game per ending     |
 | `npm test -- --all`       | Every language at 360 px                               |
+| `npm run test:speak`      | Only the speaking tests                                |
 | `npm run voice -- --list` | Which of Mummy's lines have no recording               |
 | `npm run clues`           | Neighbours' words in every script                      |
 | `npm run format`          | Format our code                                        |
@@ -37,6 +38,7 @@ Run `check` and `test` before you say that something works. Set `CHROME_PATH` to
 
 ## Traps
 
+- Do not send the three excuses to speech to text as hints. With hints it hears an excuse in plain silence. `match.js` does the forgiving instead.
 - Clamp the input of `pow()` in shaders. One invalid pixel turns the whole screen black through bloom.
 - `postprocessing` needs three.js below 0.188.
 - Headless browsers here have no GPU. Test with `?q=0`, and look at `?q=2` in a still before you change light or materials.

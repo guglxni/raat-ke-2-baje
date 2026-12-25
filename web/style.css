@@ -630,6 +630,43 @@ svg .thick {
   background: var(--razai);
 }
 
+/* saying an excuse aloud: the likely one lights up, and its words fill in as they are heard */
+#buttons button.heard {
+  background: var(--bulb);
+  transform: scale(1.03);
+}
+#buttons button > span > span {
+  transition: color 0.15s;
+}
+#buttons button.heard .said {
+  color: #a3210f;
+}
+#buttons button.chosen {
+  background: var(--razai);
+  color: #fff;
+}
+#buttons button.chosen .said {
+  color: #fff;
+}
+.listening #answerLabel::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 9px;
+  border-radius: 50%;
+  background: #ff5a36;
+  animation: throb 1s infinite;
+}
+#heard {
+  margin: 0 6px 10px;
+  font-size: 16px;
+  text-shadow: 0 2px 6px #000;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* the note on the fridge */
 #chit {
   position: fixed;
@@ -807,6 +844,43 @@ svg .thick {
 #langs button[aria-pressed='true'] {
   background: var(--bulb);
   color: var(--ink);
+}
+#speak {
+  display: grid;
+  grid-template-columns: 24px 1fr 44px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 14px;
+  padding: 6px 12px 6px 14px;
+  border-radius: 14px;
+  background: var(--key);
+  text-align: left;
+  font-size: 17px;
+  line-height: 1.2;
+}
+#speak i {
+  height: 26px;
+  border-radius: 13px;
+  background: var(--night);
+  position: relative;
+}
+#speak i::after {
+  content: '';
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: 20px;
+  border-radius: 50%;
+  background: var(--steel);
+  transition: transform 0.2s;
+}
+#speak[aria-pressed='true'] i {
+  background: var(--bulb);
+}
+#speak[aria-pressed='true'] i::after {
+  transform: translateX(18px);
+  background: var(--ink);
 }
 #go {
   width: 100%;

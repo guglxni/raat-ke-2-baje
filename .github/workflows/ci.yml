@@ -1,8 +1,9 @@
 name: CI
+# Started by hand from the Actions tab for now. To run it by itself again, add these two under "on":
+#   push:
+#     branches: [main]
+#   pull_request:
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read

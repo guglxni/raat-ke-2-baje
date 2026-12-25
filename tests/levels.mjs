@@ -5,6 +5,7 @@ import { makeClues } from '../tools/clues.mjs';
 import { readNote } from '../tools/note.mjs';
 import { respell } from '../tools/script.mjs';
 import { serve } from '../tools/serve.mjs';
+import { match } from '../web/js/match.js';
 import { languages, readPack } from '../tools/voice.mjs';
 
 // ---------- the clue maker ----------
@@ -48,6 +49,19 @@ await makeClues(spell, clues);
 assert.equal(calls, 0, 'nothing is made twice');
 console.log('ok   clues');
 
+// ---------- saying a language's name ----------
+for (const l of languages()) {
+  const names = Object.values(readPack(l).langs);
+  for (const name of names)
+    for (const [j, a] of names.entries())
+      for (const b of names.slice(j + 1))
+        if (a !== name && b !== name) {
+          const hit = match([a, name, b], name);
+          assert.ok(hit?.sure && hit.index === 1, `${l}: "${name}" is not told apart from ${a} and ${b}`);
+        }
+}
+console.log('ok   spoken language names');
+
 // ---------- the note reader ----------
 const answers = {}; // language name -> what the stand-in reads, so games can run side by side
 let answer = { choice: 'truth', probabilities: { truth: 0.9 } };
@@ -65,7 +79,7 @@ assert.equal(await readNote({ image: 'x', lang: 'hi' }, note), null, 'a guess do
 assert.equal(await readNote({ image: 'x', lang: 'hi' }, { key: '', call }), null, 'no key, no call');
 assert.equal(sent.length, 2);
 
-const { server, url } = await serve(0, '127.0.0.1', { note });
+const { server, url } = await serve(0, '127.0.0.1', undefined, note);
 const post = (origin, body) =>
   fetch(`${url}/api/note`, { method: 'POST', headers: { origin }, body: JSON.stringify(body) });
 assert.equal((await post('http://example.com', {})).status, 403, 'other sites are refused');
@@ -79,16 +93,21 @@ const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 });
 const slow = { timeout: 40_000 };
-async function open(lang, level) {
+async function open(lang, level, spoken) {
   const page = await browser.newPage({ viewport: { width: 360, height: 700 } });
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()));
   await page.route('**/clues.json', (r) => r.fulfill({ json: clues }));
+  if (spoken) await microphone(page);
   await page.goto(`${url}/?q=0`);
   await page.waitForFunction(() => window.game?.state === 'menu', null, slow);
   await page.click(`[data-l=${lang}]`);
   await page.click(`#levels button:nth-child(${level})`);
+  if (spoken) {
+    await page.click('#speak');
+    await page.waitForSelector('#speak[aria-pressed=true]');
+  }
   await fits(page, 'menu');
   await page.click('#go');
   await page.waitForFunction(() => window.game.state === 'walk', null, slow);
@@ -97,6 +116,35 @@ async function open(lang, level) {
     window.game.world.moveTo(STATIONS[n].x, STATIONS[n].z);
   }, level + 1);
   return page;
+}
+// A silent microphone that hums when the test says so, and a server that hears page.words in it.
+async function microphone(page) {
+  await page.addInitScript(() => {
+    // The live connection fails, so the game goes clip by clip.
+    window.WebSocket = class {
+      static OPEN = 1;
+      constructor() {
+        setTimeout(() => this.onclose?.());
+      }
+      close() {}
+    };
+    let ctx, out;
+    navigator.mediaDevices.getUserMedia = async () => {
+      ctx = new AudioContext();
+      out = ctx.createMediaStreamDestination();
+      return out.stream;
+    };
+    window.talk = () => {
+      const s = ctx.createBufferSource();
+      s.buffer = ctx.createBuffer(1, ctx.sampleRate * 1.2, ctx.sampleRate);
+      const d = s.buffer.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.sin(i / 20) * 0.2;
+      s.connect(out);
+      s.start();
+    };
+  });
+  await page.route('**/speech.json', (r) => r.fulfill({ json: { ready: true } }));
+  await page.route('**/listen?*', (r) => r.fulfill({ json: { text: page.words } }));
 }
 async function fits(page, when) {
   await page.waitForFunction(
@@ -133,8 +181,8 @@ const ending = async (page, kind) => {
 };
 const packs = Object.fromEntries(languages().map((l) => [l, readPack(l)]));
 
-async function neighbours(lang, right) {
-  const page = await open(lang, 2);
+async function neighbours(lang, right, spoken = false) {
+  const page = await open(lang, 2, spoken);
   // Whose voice is asked for tells the test which languages are calling.
   await page.waitForSelector('#excuses:not([hidden])', slow);
   let shown = null;
@@ -151,14 +199,18 @@ async function neighbours(lang, right) {
     if (i === 1)
       assert.equal(await page.textContent('#bubble p'), clues[lang][her]?.text ?? packs[her].rounds[1].ask);
     const pick = right ? her : options.find((o) => o !== her);
-    await page.evaluate((s) => document.querySelector(`#buttons [data-s=${s}]`).click(), pick);
+    if (spoken) {
+      page.words = packs[lang].langs[pick];
+      await page.waitForSelector('#excuses.listening', slow);
+      await page.evaluate(() => window.talk()); // a miss shows up as the wrong ending
+    } else await page.evaluate((s) => document.querySelector(`#buttons [data-s=${s}]`).click(), pick);
     await page.waitForSelector('#excuses[hidden]', { state: 'attached', ...slow });
     await fits(page, 'your answer');
   }
   await ending(page, right ? 'win' : 'lose');
   if (right) assert.equal(await page.textContent('#go'), packs[lang].levels.next);
   await page.close();
-  console.log(`ok   neighbours, ${lang}, ${right ? 'win' : 'lose'}`);
+  console.log(`ok   neighbours, ${lang}, ${spoken ? 'spoken, ' : ''}${right ? 'win' : 'lose'}`);
 }
 async function fridge(lang, reads, pick, kind) {
   const name = packs.en.langs[lang];
@@ -194,6 +246,7 @@ try {
     : [
         () => neighbours('hi', true),
         () => neighbours('en', false),
+        () => neighbours('kn', true, true),
         () => fridge('ta', 'truth', null, 'truth'),
         () => fridge('ml', null, 'cat', 'lose'),
       ];

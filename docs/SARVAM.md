@@ -1,6 +1,6 @@
 # How Sarvam fits
 
-**Status, 25 December 2026: Mummy speaks all 11 languages.** `npm run voice` recorded all 242 scripted lines, hers and the neighbours', and the game plays them. Sarvam speech to text heard the right words in every recording. No native speaker has judged how she sounds yet. Everything else on this page is the plan, and it will be corrected as each part lands. `hello_sarvam.py` is one chat call for checking a key.
+**Status, 25 December 2026: Mummy speaks all 11 languages.** `npm run voice` recorded all 286 scripted lines, hers and the neighbours', and the game plays them. Sarvam speech to text heard the right words in every recording. No native speaker has judged how she sounds yet. Players can say the excuses aloud, see [Your voice](#your-voice), and the game [judges how they said it](#judging-how-you-said-it). Everything else on this page is the plan, and it will be corrected as each part lands. `hello_sarvam.py` is one chat call for checking a key.
 
 ## The idea
 
@@ -41,7 +41,7 @@ Her scripted lines never change during a game, so they are recorded once and shi
 1. Put `SARVAM_API_KEY` in `.env`.
 2. Pick a speaker from [Sarvam's voice list](https://docs.sarvam.ai/api/models/bulbul). Compare a few with `npm run voice -- hi --try=name1,name2`, which saves a question, a reply and a shout from each in `test-results/voices`.
 3. Set `SARVAM_TTS_SPEAKER`. One language can have its own, such as `SARVAM_TTS_SPEAKER_TA`. Set `SARVAM_TTS_MODEL` too if the speaker does not belong to Sarvam's default model. It takes a language code in the same way.
-4. Run `npm run voice`. It records 22 lines in each language, about 9,000 characters in all, and skips what is already done.
+4. Run `npm run voice`. It records 26 lines in each language, and skips what is already done.
 
 `web/voice/index.json` maps the exact words to a file. If somebody edits a line, the old recording no longer matches, so Mummy shows the bubble without saying the old words. `npm run check` lists those lines, and `npm run voice` records them again. After changing the speaker, add `--force`.
 
@@ -80,6 +80,53 @@ Below 55% certainty, after 6 seconds, or without a server, Mummy says she can't 
 **Tested with the real service on 26 December 2026**, on 70 pictures in handwriting-style fonts, in all 11 languages. It read 52 correctly, asked about 17 and got one wrong. Odia is the weakest: it asked about most of those notes. The certainty limit was chosen on the same pictures, and real fingers are messier than fonts, so expect it to ask more often in play. An answer takes about half a second.
 
 The server refuses other websites and stops at 20 notes a minute, so that nobody can spend the key. A note is not stored. `SARVAM_NOTE_MODEL` changes the model.
+
+## Your voice
+
+The player says one of the three excuses. Its words light up as they are heard, and the excuse becomes the answer.
+
+1. `mic.js` opens the microphone, and `listen.js` sends 16 kHz sound to `/listen` on our own server once Mummy has stopped talking.
+2. `tools/listen.mjs` adds the key and passes the sound to Sarvam. It turns away other websites, and accepts only the game's 11 languages, at most 25 seconds an answer, and 150 requests a minute from one address. It stores and logs nothing.
+3. `match.js` compares the words with the three excuses. It forgives spelling and half-finished words, and ignores words that all three share, such as "Mummy". If it is not sure, the player is asked to say it again.
+
+There are two ways to Sarvam, and the game picks by itself:
+
+| Way          | Sarvam service                    | How the words arrive                                 | Tried with the real service                   |
+| ------------ | --------------------------------- | ---------------------------------------------------- | --------------------------------------------- |
+| Live         | Realtime speech to text, a socket | While the player talks                               | Not yet, only with a stand-in for the service |
+| Clip by clip | Speech to text, one request each  | The sound so far, sent again about every half second | Yes, a whole game in all 11 languages         |
+
+Clip by clip takes over when the live connection does not start within 2.5 seconds, or breaks.
+
+We measured it with a computer voice saying all 99 excuses: 98 were matched to the right one and none to a wrong one. The miss is the Tamil cat, "பூனை", heard as "புனே". Real people, accents and noisy rooms are not measured yet.
+
+Sarvam also accepts a list of expected words. We do not use it: given the excuses as hints, it heard one of them in two seconds of silence.
+
+To put this online, run `npm start` on a host with `https`, set `HOST=0.0.0.0` and give it `SARVAM_API_KEY` as a secret. Behind a proxy that hides player addresses, the limit of 150 a minute is shared by everyone.
+
+## Judging how you said it
+
+Sarvam's speech to text returns words, times and speakers, but nothing about tone (checked 25 December 2026). So the game judges tone by itself, in `web/js/tone.js`, with loudness, pauses and pitch. [pitchy](https://github.com/ianprime0509/pitchy) (MIT, 26 KB packed) finds the pitch. It runs in the browser, sends nothing, keeps no sound, and knows no language, so it works the same in all 11.
+
+| What it hears                                       | Verdict | Suspicion |
+| --------------------------------------------------- | ------- | --------- |
+| No vocal cords in the voice                         | whisper | +4        |
+| Very loud, or 10 dB louder than this player's usual | shout   | +12       |
+| More than 38% of the answer is pauses               | shaky   | +6        |
+| None of these                                       | steady  | -4        |
+
+Only an answer said aloud is judged. Tapping costs what it always did.
+
+It hears delivery, not feelings: it can't tell a happy voice from a scared one. `npm test` checks it on a recorded line in each language, with the whisper, shout and pauses made by code. The limits still need trying on real players and real phones.
+
+Speech emotion models were the other choice. None fitted:
+
+| Model                                                                                             | Why not                                                                                         |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| [wav2vec2 emotion, ONNX](https://huggingface.co/onnx-community/wav2vec2-emotion-recognition-ONNX) | MIT, but trained on about 12,000 clips of acted English                                         |
+| [emotion2vec web distill](https://huggingface.co/thomashallock/emotion2vec-web-distill)           | 9.7 MB, but mostly English, unclear commercial terms, and misses most emotion in natural speech |
+| [emotion2vec+ base](https://huggingface.co/emotion2vec/emotion2vec_plus_base)                     | About 90 million parameters, too heavy for a phone game, and its own licence                    |
+| [audEERING wav2vec2](https://github.com/audeering/w2v2-how-to)                                    | Non-commercial licence                                                                          |
 
 ## Rules
 
