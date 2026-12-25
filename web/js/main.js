@@ -1,0 +1,475 @@
+import { createScene } from './kitchen.js';
+import { startAudio, setMuted, setTension, sfx } from './audio.js';
+
+const LANGS = ['hi', 'en', 'kn', 'ta', 'te', 'ml', 'mr', 'gu', 'bn', 'pa', 'od'];
+const LIMIT = 75; // suspicion at which Mummy switches the light on
+const ANSWER_MS = 8000;
+const $ = (id) => document.getElementById(id),
+  wide = () => innerWidth >= 900;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const ICON = {
+  dabba: '<path d="M5 9h14v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM4 6h16v2H4zM10 3h4v2h-4z"/>',
+  matka:
+    '<path d="M8 3h8v2l-1.500 2.200C19 8.500 21 11 21 14c0 4-4 7-9 7s-9-3-9-7c0-3 2-5.500 6.500-6.800L8 5z"/>',
+  fire: '<path d="M12 2c1 5 7 7 7 13a7 7 0 0 1-14 0c0-4 2-5 3-8 2 1 3 3 3 5 1-3 2-6 1-10z"/>',
+  water: '<path d="M12 2c4 6 7 9 7 13a7 7 0 0 1-14 0c0-4 3-7 7-13z"/>',
+  cat: '<path d="M4 3l5 4h6l5-4v10a8 8 0 0 1-16 0zM8.500 11a1.300 1.300 0 1 0 .01 0zM15.500 11a1.300 1.300 0 1 0 .01 0zM12 14l-1.500 1.500h3z" fill-rule="evenodd"/>',
+  study: '<path d="M2 5c4-1.500 7-1 9 1v14c-2-2-5-2.500-9-1zM22 5c-4-1.500-7-1-9 1v14c2-2 5-2.500 9-1z"/>',
+  truth:
+    '<path d="M3 11h18c0 5-3 8-6 9H9c-3-1-6-4-6-9zM7 9c0-2 2-2 2-4M12 9c0-2 2-2 2-5M17 9c0-2 1-2 1-4" stroke="currentColor" stroke-width="1.600"/>',
+  quiet: '<path d="M4 11h3v2H4zm6.500 0h3v2h-3zM17 11h3v2h-3z"/>',
+  on: '<path d="M3 9v6h4l5 4V5L7 9z"/><path d="M15 8q3 4 0 8M18 5q5 7 0 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  off: '<path d="M3 9v6h4l5 4V5L7 9z"/><path d="M15 9l6 6M21 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+};
+const icon = (n) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICON[n]}</svg>`,
+  STEPS = ['dabba', 'matka', 'fire'];
+
+const [world, packs] = await Promise.all([
+  createScene($('scene')),
+  Promise.all(LANGS.map(async (l) => [l, await (await fetch(`lang/${l}.json`)).json()])).then(
+    Object.fromEntries,
+  ),
+]);
+let L = packs.hi,
+  state = 'menu',
+  round = 0,
+  shak = 0,
+  story = null,
+  anchor = null,
+  minute = 0,
+  said = [],
+  run = 0;
+world.hooks.hop = sfx.hop;
+world.hooks.hit = (v) => {
+  sfx.clang(v);
+  if (v > 0.3) navigator.vibrate?.(30);
+};
+import('./physics.js')
+  .then((m) => m.createPhysics())
+  .then(world.usePhysics)
+  .catch((e) => console.warn('Playing without physics:', e.message));
+
+// ---------- words on screen ----------
+function setLanguage(l) {
+  L = packs[l];
+  document.documentElement.lang = L.code;
+  document.title = L.ui.title;
+  [...$('langs').children].forEach((b) => b.setAttribute('aria-pressed', b.dataset.l === l));
+  $('meterLabel').textContent = L.ui.meter;
+  $('meter').setAttribute('aria-label', L.ui.meter);
+  $('answerLabel').textContent = L.ui.answer;
+  if (state === 'menu') card('', L.ui.title, L.ui.intro, L.ui.start);
+}
+function card(kind, title, text, button) {
+  const c = $('card');
+  c.className = kind;
+  $('cardTitle').textContent = title;
+  $('cardText').textContent = text;
+  $('go').textContent = button;
+  $('langs').hidden = !!kind;
+  $('recap').hidden = !kind;
+  $('recap').replaceChildren(
+    ...(kind ? said : []).map(([s, a, b], i) => {
+      const li = document.createElement('li'),
+        d = document.createElement('div'),
+        me = document.createElement('b'),
+        her = document.createElement('i');
+      li.style.animationDelay = 0.45 + i * 0.16 + 's';
+      li.innerHTML = icon(s);
+      me.textContent = a;
+      her.textContent = b;
+      d.append(me, her);
+      li.append(d);
+      return li;
+    }),
+  );
+  c.hidden = false;
+  c.scrollTop = 0;
+  $('hud').hidden = true;
+  fitCard();
+}
+function fitCard() {
+  if ($('card').hidden) return;
+  world.view.right = wide() ? 0.38 : 0;
+  world.view.bottom = wide() ? 0.08 : Math.min(0.62, $('card').offsetHeight / innerHeight + 0.03);
+  world.view.top = wide() ? 0.06 : 0.04;
+  world.resize();
+}
+new ResizeObserver(fitCard).observe($('card'));
+addEventListener('resize', () => setTimeout(fitCard, 90)); // fonts can arrive late and change its height
+
+const burst = () => {
+  const p = [],
+    n = 26;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2,
+      r = i % 2 ? 0.78 : 1,
+      c = Math.cos(a),
+      s = Math.sin(a),
+      k = r / Math.max(Math.abs(c) ** 1.5, Math.abs(s) ** 1.5) ** 0.55;
+    p.push(`${50 + 50 * Math.max(-1, Math.min(1, c * k))}% ${50 + 50 * Math.max(-1, Math.min(1, s * k))}%`);
+  }
+  return `polygon(${p})`;
+};
+function say(who, text, mood = '') {
+  const b = $('bubble'),
+    p = b.firstElementChild;
+  b.hidden = true;
+  p.replaceChildren(
+    ...text.split(' ').flatMap((w, i) => {
+      const s = document.createElement('span');
+      s.textContent = w;
+      s.style.animationDelay = 0.1 + i * 0.06 + 's';
+      return i ? [' ', s] : [s];
+    }),
+  );
+  b.style.setProperty('--burst', burst());
+  b.className = `${who} ${mood}`;
+  b.hidden = false;
+  anchor = who;
+  place();
+  sfx.pop();
+}
+function hush() {
+  $('bubble').hidden = true;
+  anchor = null;
+}
+function place() {
+  if (!anchor) return;
+  const b = $('bubble'),
+    [x, y] = world.screen(anchor === 'me' ? world.headPoint() : world.doorPoint),
+    w = b.offsetWidth,
+    h = b.offsetHeight,
+    l = Math.max(10, Math.min(innerWidth - w - 10, anchor === 'me' ? x - w / 2 : x - 20));
+  b.style.left = l + 'px';
+  b.style.top = Math.max(98, y - h - 16) + 'px';
+  b.style.setProperty('--tail', Math.max(26, Math.min(w - 26, x - l)) + 'px');
+}
+function setShak(v, show) {
+  const before = shak;
+  shak = Math.max(0, Math.min(100, v));
+  const k = Math.min(1, shak / LIMIT),
+    mood = k < 0.3 ? 'asleep' : k < 0.75 ? 'awake' : 'angry';
+  world.S.want = k;
+  setTension(k);
+  $('fill').style.strokeDasharray = `${k * 100} 100`;
+  $('fill').style.stroke = k > 0.74 ? '#ff5a36' : k > 0.45 ? '#ff9a2e' : '#ffd05e';
+  $('danger').className = k > 0.74 ? 'on' : '';
+  $('meter').dataset.m = mood;
+  $('meter').setAttribute('aria-valuenow', Math.round(k * 100));
+  const open = k < 0.3 ? 0.001 : 0.35 + k * 0.8;
+  for (const e of ['eyeL', 'eyeR']) $(e).style.transform = `scaleY(${open})`;
+  for (const e of ['lidL', 'lidR']) $(e).style.opacity = k < 0.3 ? 1 : 0;
+  $('browL').style.transform = `translateY(${k * 3}px) rotate(${k * 24}deg)`;
+  $('browR').style.transform = `translateY(${k * 3}px) rotate(${-k * 24}deg)`;
+  $('lips').setAttribute('d', `M43 74q7 ${4 - k * 11} 14 0`);
+  $('zzz').style.opacity = k < 0.3 ? 1 : 0;
+  const d = shak - before;
+  if (show && d) {
+    const g = $('gain');
+    g.textContent = (d > 0 ? '+' : '−') + Math.abs(d);
+    g.style.color = d > 0 ? '#ff8d5c' : '#8fe3b0';
+    g.animate(
+      [
+        { opacity: 0, transform: 'translateY(14px) scale(.5)' },
+        { opacity: 1, transform: 'none', offset: 0.2 },
+        { opacity: 1, offset: 0.7 },
+        { opacity: 0, transform: 'translateY(-22px)' },
+      ],
+      1700,
+    );
+    $('mummyFace').animate([{ transform: 'scale(1.28)' }, { transform: 'none' }], {
+      duration: 500,
+      easing: 'cubic-bezier(.2,1.7,.4,1)',
+    });
+  }
+}
+function setClock(m) {
+  minute = world.S.minute = m;
+  const c = $('clock');
+  c.textContent = `2:${String(m).padStart(2, '0')}`;
+  c.className = '';
+  void c.offsetWidth;
+  c.className = 'tick';
+}
+function iris(closing) {
+  const s = closing ? ['scale(1)', 'scale(0)'] : ['scale(0)', 'scale(1)'];
+  return $('iris').animate(
+    s.map((transform) => ({ transform })),
+    {
+      duration: 520,
+      easing: closing ? 'cubic-bezier(.6,0,.9,.4)' : 'cubic-bezier(.1,.6,.3,1)',
+      fill: 'forwards',
+    },
+  ).finished;
+}
+
+// ---------- one question from Mummy ----------
+function askExcuse(list) {
+  return new Promise((done) => {
+    const box = $('buttons'),
+      order = [...list].sort(() => Math.random() - 0.5),
+      finish = (e) => {
+        clearTimeout(timer);
+        removeEventListener('keydown', key);
+        $('excuses').hidden = true;
+        done(e);
+      },
+      key = (ev) => {
+        const e = order[+ev.key - 1];
+        if (e) finish(e);
+      };
+    box.replaceChildren(
+      ...order.map((e, i) => {
+        const b = document.createElement('button'),
+          t = document.createElement('span');
+        b.dataset.s = e.story;
+        b.style.animationDelay = i * 0.08 + 's';
+        b.innerHTML = icon(e.story);
+        t.textContent = e.say;
+        b.append(t);
+        b.onclick = () => {
+          sfx.tap();
+          finish(e);
+        };
+        return b;
+      }),
+    );
+    addEventListener('keydown', key);
+    $('excuses').hidden = false;
+    const burn = { duration: ANSWER_MS, fill: 'forwards' },
+      [stick, flame] = $('match').children;
+    for (const el of [stick, flame])
+      el.getAnimations().forEach((a) => a.playState && !(a instanceof CSSAnimation) && a.cancel());
+    stick.animate([{ width: '0%' }, { width: '100%' }], burn);
+    flame.animate([{ right: '-10px' }, { right: 'calc(100% - 10px)' }], burn);
+    const timer = setTimeout(() => finish(null), ANSWER_MS);
+  });
+}
+const readTime = (s) => 1500 + s.length * 45,
+  moodOf = () => (shak >= LIMIT ? 'shout' : shak > LIMIT * 0.5 ? 'sharp' : '');
+
+async function encounter() {
+  const me = run,
+    gone = () => me !== run;
+  state = 'talk';
+  world.mark(null);
+  $('goal').hidden = true;
+  world.S.target = null;
+  world.S.face = true;
+  world.focus(world.kidFocus(), 1.3);
+  if (round === 0) {
+    world.dropDabba();
+    await wait(620);
+  }
+  if (round === 1) {
+    world.dropGlass();
+    await wait(480);
+  }
+  if (round === 2) {
+    world.cook();
+    sfx.whistle();
+    await wait(450);
+  }
+  world.kid.startle();
+  navigator.vibrate?.(60);
+  await wait(1250);
+  if (gone()) return;
+  world.S.near = 0.55;
+  world.S.want = Math.max(world.S.want, 0.3);
+  world.focus(world.doorFocus, 1.22);
+  const Q = L.rounds[round];
+  say('mum', Q.ask, moodOf());
+  await wait(750);
+  const pick = await askExcuse(Q.excuses);
+  if (gone()) return;
+  if (pick) {
+    world.kid.S.mood = 'talk';
+    world.focus(world.kidFocus(), 1.4);
+    say('me', pick.say);
+    if (pick.story === 'cat')
+      setTimeout(() => {
+        world.cat.blame();
+        sfx.meow();
+      }, 750);
+    await wait(1500);
+    world.kid.S.mood = 'scared';
+  }
+  hush();
+  world.focus(world.doorFocus, 1.34);
+  for (let i = 0; i < 4; i++) {
+    sfx.step(0.45 + i * 0.18);
+    world.shake(0.12 + i * 0.05);
+    world.S.near = 0.55 + i * 0.15;
+    await wait(340);
+  }
+  if (gone()) return; // the pause while she thinks
+  const changed = pick && pick.story !== 'truth' && story && pick.story !== story;
+  setShak(shak + (pick ? pick.shak + (changed ? 12 : 0) : 25), true);
+  const line = pick ? (changed ? L.changed + ' ' : '') + pick.reply : L.silent;
+  if (pick) story = pick.story;
+  said.push([pick ? pick.story : 'quiet', pick ? pick.say : '…', line]);
+  world.S.wag = shak > LIMIT * 0.5 ? 1 : 0;
+  if (shak >= LIMIT) {
+    sfx.sting();
+    world.shake(0.5);
+  }
+  say('mum', line, moodOf());
+  await wait(readTime(line));
+  if (gone()) return;
+  world.S.wag = 0;
+  setClock(minute + 4 + round);
+  if (shak >= LIMIT) return lose(gone);
+  if (round === 2) return win(pick?.story === 'truth', gone);
+  world.S.near = 0;
+  world.kid.S.mood = 'calm';
+  hush();
+  round++;
+  nextGoal();
+}
+function nextGoal() {
+  state = 'walk';
+  world.S.face = false;
+  world.focus(null);
+  world.mark(round);
+  const g = $('goal');
+  g.hidden = true;
+  g.firstElementChild.outerHTML = icon(STEPS[round]);
+  g.lastElementChild.textContent = L.goals[round];
+  g.hidden = false;
+  $('steps').replaceChildren(
+    ...STEPS.map((s, i) => {
+      const li = document.createElement('li');
+      li.className = i < round ? 'done' : i === round ? 'now' : '';
+      li.innerHTML = icon(s);
+      return li;
+    }),
+  );
+}
+async function lose(gone) {
+  state = 'end';
+  say('mum', L.caught, 'shout');
+  world.focus(world.doorFocus, 1.5);
+  world.lightsOn();
+  await wait(1150);
+  sfx.click();
+  await wait(2300);
+  if (gone()) return;
+  hush();
+  $('danger').className = '';
+  world.focus(null);
+  card('lose', ...L.end.lose, L.ui.again);
+}
+async function win(truth, gone) {
+  state = 'end';
+  hush();
+  $('steps').lastElementChild.className = 'done';
+  setShak(truth ? 0 : Math.min(shak, 18));
+  world.S.truth = truth;
+  world.S.near = 0;
+  world.focus(world.kidFocus(), 1.4);
+  world.serve();
+  sfx.win();
+  await wait(truth ? 2300 : 1900);
+  if (gone()) return;
+  world.focus(null);
+  card(truth ? 'truth' : 'win', ...(truth ? L.end.truth : L.end.win), L.ui.again);
+}
+async function begin() {
+  if (state === 'opening') return;
+  const from = state;
+  state = 'opening';
+  run++;
+  startAudio();
+  sfx.tap();
+  await iris(true);
+  round = 0;
+  story = null;
+  said = [];
+  world.reset();
+  setShak(12);
+  setClock(0);
+  $('card').hidden = true;
+  $('hud').hidden = false;
+  hush();
+  Object.assign(world.view, { right: 0, top: wide() ? 0.1 : 0.16, bottom: wide() ? 0.12 : 0.24 });
+  world.resize();
+  nextGoal();
+  if (from === 'menu') $('goal').lastElementChild.textContent = `${L.goals[0]} · ${L.ui.move}`;
+  iris(false);
+}
+
+// ---------- input ----------
+$('go').onclick = begin;
+let muted = false;
+const drawSound = () => {
+  $('sound').innerHTML = icon(muted ? 'off' : 'on');
+  $('sound').setAttribute('aria-pressed', !muted);
+};
+$('sound').onclick = () => {
+  muted = !muted;
+  setMuted(muted);
+  drawSound();
+};
+drawSound();
+$('langs').append(
+  ...LANGS.map((l) => {
+    const b = document.createElement('button');
+    b.textContent = packs[l].name;
+    b.lang = packs[l].code;
+    b.dataset.l = l;
+    b.onclick = () => setLanguage(l);
+    return b;
+  }),
+);
+$('scene').addEventListener('pointerdown', (e) => {
+  if (state !== 'walk') return;
+  const p = world.floorPoint(e.clientX, e.clientY);
+  if (p) world.moveTo(p.x, p.z, true);
+});
+const keys = new Set(),
+  dirs = {
+    ArrowUp: [-0.58, -0.81],
+    KeyW: [-0.58, -0.81],
+    ArrowDown: [0.58, 0.81],
+    KeyS: [0.58, 0.81],
+    ArrowLeft: [-0.81, 0.58],
+    KeyA: [-0.81, 0.58],
+    ArrowRight: [0.81, -0.58],
+    KeyD: [0.81, -0.58],
+  };
+addEventListener('keydown', (e) => {
+  if (dirs[e.code]) keys.add(e.code);
+});
+addEventListener('keyup', (e) => {
+  keys.delete(e.code);
+  if (dirs[e.code] && !keys.size) world.S.target = null;
+});
+addEventListener('blur', () => keys.clear());
+
+setLanguage('hi');
+world.start(() => {
+  if (state === 'walk') {
+    if (keys.size) {
+      let x = 0,
+        z = 0;
+      keys.forEach((k) => {
+        x += dirs[k][0];
+        z += dirs[k][1];
+      });
+      if (x || z) world.moveTo(world.kid.root.position.x + x, world.kid.root.position.z + z);
+    }
+    if (world.distanceTo(round) < 0.42) encounter();
+  }
+  place();
+});
+$('load').className = 'off';
+window.game = {
+  world,
+  get state() {
+    return state;
+  },
+  get shak() {
+    return shak;
+  },
+};

@@ -1,0 +1,32 @@
+{
+  "reviewed": false,
+  "code": "en-IN", "name": "English",
+  "ui": {
+    "title": "2 AM Kitchen", "intro": "You are hungry. Mummy is asleep. Make noodles and don't get caught.",
+    "start": "Sneak in", "move": "Tap the floor to move", "meter": "Mummy's suspicion",
+    "answer": "Quick, say something!", "again": "Play again", "you": "You", "mummy": "Mummy"
+  },
+  "goals": ["Grab the noodle dabba", "Get water from the matka", "Light the stove"],
+  "rounds": [
+    { "ask": "Who is there? Who dropped that dabba?", "excuses": [
+      { "story": "water", "say": "Just wanted water, Mummy.", "shak": 10, "reply": "Water? You drink water from a dabba?" },
+      { "story": "cat", "say": "It was the cat, Mummy!", "shak": 25, "reply": "And the cat is also answering me? Wah." },
+      { "story": "study", "say": "I'm studying, Mummy.", "shak": 18, "reply": "In the kitchen? Which subject, potato?" } ] },
+    { "ask": "Now what fell? What is going on at this hour?", "excuses": [
+      { "story": "water", "say": "Only a glass, Mummy. For water.", "shak": 8, "reply": "So much noise for one glass? Are you bathing or what?" },
+      { "story": "cat", "say": "Same cat, Mummy!", "shak": 22, "reply": "Tell that cat it is washing the vessels tomorrow." },
+      { "story": "study", "say": "It's my science practical!", "shak": 16, "reply": "Practical at night, result in March. Understood." } ] },
+    { "ask": "Where did that whistle come from? Who lit the gas?", "excuses": [
+      { "story": "water", "say": "I needed hot water. Sore throat.", "shak": 10, "reply": "Sore throat? No ice cream from tomorrow." },
+      { "story": "cat", "say": "The cat was hungry.", "shak": 30, "reply": "The cat can light the gas also? Tomorrow I'm putting it in school." },
+      { "story": "truth", "say": "I'm hungry, Mummy. Can I make noodles?", "shak": -20, "reply": "Make two packets. I'm also coming." } ] }
+  ],
+  "changed": "First you told me something else!",
+  "silent": "Why so quiet? Means something is there.",
+  "caught": "Enough! I'm putting the light on.",
+  "end": {
+    "lose": ["Caught!", "Mummy is up. The noodles are still in the dabba."],
+    "win": ["You got away with it!", "Hot noodles, and not a sound in the house."],
+    "truth": ["A two-packet win", "You told the truth, so Mummy came to eat too."]
+  }
+}
