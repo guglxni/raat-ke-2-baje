@@ -95,7 +95,12 @@ const saved = process.env.SARVAM_API_KEY;
 if (!real) {
   const stand = await standIn(true);
   const { server, url } = await serve(0, '127.0.0.1', createListener({ upstream: at(stand), perMinute: 5 }));
-  const post = (query, headers = { origin: url }, body = 'x') =>
+  const wav = (seconds) => {
+    const b = Buffer.alloc(44 + 32_000 * seconds);
+    b.write('01000100803e0000007d000002001000', 20, 'hex');
+    return b;
+  };
+  const post = (query, headers = { origin: url }, body = wav(1)) =>
     fetch(`${url}/listen${query}`, { method: 'POST', headers, body });
   delete process.env.SARVAM_API_KEY;
   assert.equal((await post('?lang=hi')).status, 503, 'no key, no listening');
@@ -107,6 +112,7 @@ if (!real) {
   assert.equal((await post('?lang=constructor')).status, 400);
   assert.equal((await fetch(`${url}/listen?lang=hi`)).status, 405);
   assert.equal((await post('?lang=hi', { origin: url }, Buffer.alloc(900_000))).status, 413);
+  assert.equal((await post('?lang=hi', { origin: url }, 'x')).status, 415, 'only the sound our page makes');
   assert.equal(asked.length, 0, 'none of that reached Sarvam');
   assert.equal((await post('?lang=hi')).status, 200);
   const foreign = await new Promise((done) =>
@@ -122,6 +128,24 @@ if (!real) {
   for (let i = 0; i < 6; i++) last = (await post('?lang=hi')).status;
   assert.equal(last, 429, 'one address cannot use it without end');
   server.close();
+
+  // Online: players are told apart by the address the proxy adds, and share one allowance a day.
+  Object.assign(process.env, { BEHIND_PROXY: '1', LISTEN_MINUTES_A_DAY: '0.2' });
+  const online = await serve(0, '127.0.0.1', createListener({ upstream: at(stand), perMinute: 3 }));
+  const from = (ip, body) =>
+    fetch(`${online.url}/listen?lang=hi`, {
+      method: 'POST',
+      headers: { origin: online.url, 'x-forwarded-for': ip },
+      body,
+    }).then((r) => r.status);
+  for (let i = 0; i < 3; i++) assert.equal(await from(`6.6.6.${i}, 1.1.1.1:${i}`, wav(1)), 200);
+  assert.equal(await from('6.6.6.9, 1.1.1.1:9', wav(1)), 429, 'made-up addresses do not help');
+  assert.equal(await from('2.2.2.2:1', wav(9)), 200, 'another player is not held back');
+  assert.equal(await from('3.3.3.3:1', wav(1)), 429, 'the allowance for today is used up');
+  assert.deepEqual(await (await fetch(`${online.url}/speech.json`)).json(), { ready: false });
+  delete process.env.BEHIND_PROXY;
+  delete process.env.LISTEN_MINUTES_A_DAY;
+  online.server.close();
   stand.close();
   console.log('ok   the server refuses strangers');
 }

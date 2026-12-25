@@ -79,7 +79,7 @@ We measured it with a computer voice saying all 99 excuses: 98 were matched to t
 
 Sarvam also accepts a list of expected words. We do not use it: given the excuses as hints, it heard one of them in two seconds of silence.
 
-To put this online, run `npm start` on a host with `https`, set `HOST=0.0.0.0` and give it `SARVAM_API_KEY` as a secret. Behind a proxy that hides player addresses, the limit of 150 a minute is shared by everyone.
+To put this online, see [HOSTING.md](HOSTING.md).
 
 ## Judging how you said it
 
