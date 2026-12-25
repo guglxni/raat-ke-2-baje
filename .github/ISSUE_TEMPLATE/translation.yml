@@ -1,0 +1,26 @@
+name: Fix a translation
+description: A line sounds wrong, stiff or unfunny in your language
+labels: [translation]
+body:
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options: [Hindi, English, Kannada, Tamil, Telugu, Malayalam, Marathi, Gujarati, Bengali, Punjabi, Odia]
+    validations: { required: true }
+  - type: textarea
+    id: now
+    attributes:
+      label: What the game says now
+      placeholder: Copy the line, or describe where you saw it
+    validations: { required: true }
+  - type: textarea
+    id: better
+    attributes:
+      label: What your mother would say
+    validations: { required: true }
+  - type: input
+    id: region
+    attributes:
+      label: Where did you grow up speaking it?
+      description: Optional. Regions differ, and this helps us choose.

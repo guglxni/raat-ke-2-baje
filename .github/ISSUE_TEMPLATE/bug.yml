@@ -1,0 +1,25 @@
+name: Something is broken
+description: The game froze, looked wrong or did something odd
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: Redmi Note 13, Chrome
+    validations: { required: true }
+  - type: dropdown
+    id: quality
+    attributes:
+      label: Does it still happen with ?q=0 at the end of the address?
+      options: ['Yes', 'No', 'Not tried']
+  - type: textarea
+    id: more
+    attributes:
+      label: Screenshot or recording
+      description: Optional. Please hide any keys or personal details.
