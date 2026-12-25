@@ -4,7 +4,9 @@
   "ui": {
     "title": "2 AM Kitchen", "intro": "You are hungry. Mummy is asleep. Make noodles and don't get caught.",
     "start": "Sneak in", "move": "Tap the floor to move", "meter": "Mummy's suspicion",
-    "answer": "Quick, say something!", "again": "Play again", "you": "You", "mummy": "Mummy"
+    "answer": "Quick, say something!", "again": "Play again", "you": "You", "mummy": "Mummy",
+    "speak": "Say your excuses aloud", "listen": "Now say one aloud!",
+    "unheard": "Didn't catch that. Say it again", "noMic": "No mic. Tap one instead"
   },
   "goals": ["Grab the noodle dabba", "Get water from the matka", "Light the stove"],
   "rounds": [

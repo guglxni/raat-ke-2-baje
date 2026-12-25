@@ -1,10 +1,15 @@
 import { createScene } from './kitchen.js';
-import { startAudio, setMuted, setTension, sfx } from './audio.js';
+import { startAudio, setMuted, setTension, quieten, sfx } from './audio.js';
 import { loadVoice, speak, hushVoice } from './voice.js';
+import { openMic, closeMic } from './mic.js';
+import { canListen, listen } from './listen.js';
+import { match } from './match.js';
 
 const LANGS = ['hi', 'en', 'kn', 'ta', 'te', 'ml', 'mr', 'gu', 'bn', 'pa', 'od'];
 const LIMIT = 75; // suspicion at which Mummy switches the light on
 const ANSWER_MS = 8000;
+const SPEAK_MS = 10000; // saying it takes longer than tapping it
+const GRACE_MS = 3500; // for a player who is still talking when the match burns out
 const $ = (id) => document.getElementById(id),
   wide = () => innerWidth >= 900;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -20,6 +25,7 @@ const ICON = {
     '<path d="M3 11h18c0 5-3 8-6 9H9c-3-1-6-4-6-9zM7 9c0-2 2-2 2-4M12 9c0-2 2-2 2-5M17 9c0-2 1-2 1-4" stroke="currentColor" stroke-width="1.600"/>',
   quiet: '<path d="M4 11h3v2H4zm6.500 0h3v2h-3zM17 11h3v2h-3z"/>',
   on: '<path d="M3 9v6h4l5 4V5L7 9z"/><path d="M15 8q3 4 0 8M18 5q5 7 0 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  mic: '<path d="M12 2a3.500 3.500 0 0 1 3.500 3.500v6a3.500 3.500 0 0 1-7 0v-6A3.500 3.500 0 0 1 12 2z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   off: '<path d="M3 9v6h4l5 4V5L7 9z"/><path d="M15 9l6 6M21 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
 };
 const icon = (n) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICON[n]}</svg>`,
@@ -40,7 +46,9 @@ let L = packs.hi,
   anchor = null,
   minute = 0,
   said = [],
-  run = 0;
+  run = 0,
+  canSpeak = false, // a server that can listen is behind this page
+  speaking = false; // the player chose to say the excuses aloud
 world.hooks.hop = sfx.hop;
 world.hooks.hit = (v) => {
   sfx.clang(v);
@@ -61,6 +69,7 @@ function setLanguage(l) {
   $('meterLabel').textContent = L.ui.meter;
   $('meter').setAttribute('aria-label', L.ui.meter);
   $('answerLabel').textContent = L.ui.answer;
+  $('speak').children[1].textContent = L.ui.speak;
   if (state === 'menu') card('', L.ui.title, L.ui.intro, L.ui.start);
 }
 function card(kind, title, text, button) {
@@ -70,6 +79,7 @@ function card(kind, title, text, button) {
   $('cardText').textContent = text;
   $('go').textContent = button;
   $('langs').hidden = !!kind;
+  $('speak').hidden = !canSpeak;
   $('recap').hidden = !kind;
   $('recap').replaceChildren(
     ...(kind ? said : []).map(([s, a, b], i) => {
@@ -133,11 +143,14 @@ function say(who, text, mood = '') {
   place();
   sfx.pop();
 }
+let quietAt = 0; // when her voice will have stopped
 // Mummy says her lines out loud if they are recorded. Resolves when they have been read and heard.
 function mummySays(lines, mood, near, least = 0) {
   const text = lines.join(' ');
   say('mum', text, mood);
-  return wait(Math.max(least || readTime(text), speak(lines, near) + 250));
+  const voice = speak(lines, near);
+  quietAt = performance.now() + voice;
+  return wait(Math.max(least || readTime(text), voice + 250));
 }
 function hush() {
   hushVoice();
@@ -215,12 +228,21 @@ function iris(closing) {
 }
 
 // ---------- one question from Mummy ----------
+// Resolves to the excuse, with spoken: true if it was said aloud, or to null when the match burns out.
 function askExcuse(list) {
   return new Promise((done) => {
     const box = $('buttons'),
       order = [...list].sort(() => Math.random() - 0.5),
-      finish = (e) => {
-        clearTimeout(timer);
+      timers = [];
+    let ear = null,
+      latest = null,
+      over = false;
+    const finish = (e) => {
+        if (over) return;
+        over = true;
+        timers.forEach(clearTimeout);
+        ear?.stop();
+        if (speaking) quieten(false);
         removeEventListener('keydown', key);
         $('excuses').hidden = true;
         done(e);
@@ -236,7 +258,13 @@ function askExcuse(list) {
         b.dataset.s = e.story;
         b.style.animationDelay = i * 0.08 + 's';
         b.innerHTML = icon(e.story);
-        t.textContent = e.say;
+        t.append(
+          ...e.say.split(' ').flatMap((w, n) => {
+            const s = document.createElement('span');
+            s.textContent = w;
+            return n ? [' ', s] : [s];
+          }),
+        );
         b.append(t);
         b.onclick = () => {
           sfx.tap();
@@ -246,14 +274,69 @@ function askExcuse(list) {
       }),
     );
     addEventListener('keydown', key);
+    $('answerLabel').textContent = L.ui.answer;
+    $('heard').hidden = true;
+    $('excuses').className = '';
     $('excuses').hidden = false;
-    const burn = { duration: ANSWER_MS, fill: 'forwards' },
-      [stick, flame] = $('match').children;
+    const [stick, flame] = $('match').children;
     for (const el of [stick, flame])
       el.getAnimations().forEach((a) => a.playState && !(a instanceof CSSAnimation) && a.cancel());
-    stick.animate([{ width: '0%' }, { width: '100%' }], burn);
-    flame.animate([{ right: '-10px' }, { right: 'calc(100% - 10px)' }], burn);
-    const timer = setTimeout(() => finish(null), ANSWER_MS);
+
+    // Colours the words the player has said, on the excuse they seem to be saying.
+    const show = (hit) => {
+      latest = hit;
+      [...box.children].forEach((b, i) => {
+        const mine = hit?.index === i;
+        b.classList.toggle('heard', mine);
+        [...b.lastElementChild.children].forEach((w, n) =>
+          w.classList.toggle('said', mine && hit.said.includes(n)),
+        );
+      });
+    };
+    const accept = (hit) => {
+      ear.stop(); // later words must not change the answer
+      box.children[hit.index].classList.add('chosen');
+      sfx.tap();
+      timers.push(setTimeout(() => finish({ ...order[hit.index], spoken: true }), 450)); // long enough to see it
+    };
+    const hear = (text, ended) => {
+      if (over) return;
+      const hit = match(
+        order.map((e) => e.say),
+        text,
+      );
+      show(hit);
+      $('heard').textContent = text;
+      $('heard').hidden = !text;
+      if (hit?.sure && (ended || hit.part > 0.9)) return accept(hit);
+      if (ended && text) $('answerLabel').textContent = L.ui.unheard;
+      else if (!ended) $('answerLabel').textContent = L.ui.listen;
+    };
+    const light = (ms) => {
+      const burn = { duration: ms, fill: 'forwards' };
+      stick.animate([{ width: '0%' }, { width: '100%' }], burn);
+      flame.animate([{ right: '-10px' }, { right: 'calc(100% - 10px)' }], burn);
+      timers.push(setTimeout(burnt, ms, performance.now() + ms + GRACE_MS));
+    };
+    const burnt = (last) => {
+      if (ear?.busy() && performance.now() < last) return timers.push(setTimeout(burnt, 100, last));
+      if (latest?.sure) return accept(latest);
+      finish(null);
+    };
+    if (!speaking) return light(ANSWER_MS);
+    // Listen once Mummy has stopped, or the microphone hears her too. Tapping works all along.
+    timers.push(
+      setTimeout(
+        () => {
+          quieten(true);
+          ear = listen(lang, hear);
+          $('answerLabel').textContent = L.ui.listen;
+          $('excuses').className = 'listening';
+          light(SPEAK_MS);
+        },
+        Math.max(0, quietAt - performance.now()) + 150,
+      ),
+    );
   });
 }
 const readTime = (s) => 1500 + s.length * 45,
@@ -368,6 +451,7 @@ async function lose(gone) {
   hush();
   $('danger').className = '';
   world.focus(null);
+  closeMic();
   card('lose', ...L.end.lose, L.ui.again);
 }
 async function win(truth, gone) {
@@ -383,6 +467,7 @@ async function win(truth, gone) {
   await wait(truth ? 2300 : 1900);
   if (gone()) return;
   world.focus(null);
+  closeMic();
   card(truth ? 'truth' : 'win', ...(truth ? L.end.truth : L.end.win), L.ui.again);
 }
 async function begin() {
@@ -393,6 +478,7 @@ async function begin() {
   startAudio();
   loadVoice(lang);
   sfx.tap();
+  if (speaking) await openMic().catch(() => micOff());
   await iris(true);
   round = 0;
   story = null;
@@ -423,6 +509,34 @@ $('sound').onclick = () => {
   drawSound();
 };
 drawSound();
+const setSpeaking = (on) => {
+  speaking = on;
+  $('speak').setAttribute('aria-pressed', on);
+  $('speak').children[1].textContent = L.ui.speak;
+};
+const micOff = () => {
+  setSpeaking(false);
+  $('speak').children[1].textContent = L.ui.noMic;
+};
+$('speak').firstElementChild.outerHTML = icon('mic');
+// The browser asks for permission here, on the menu, and not while a match is burning.
+$('speak').onclick = async () => {
+  if (speaking) {
+    setSpeaking(false);
+    return closeMic();
+  }
+  try {
+    await openMic();
+    setSpeaking(true);
+  } catch (e) {
+    console.warn('No microphone:', e.message);
+    micOff();
+  }
+};
+canListen().then((yes) => {
+  canSpeak = yes;
+  $('speak').hidden = !yes;
+});
 $('langs').append(
   ...LANGS.map((l) => {
     const b = document.createElement('button');
