@@ -1,6 +1,6 @@
 # How Sarvam fits
 
-**Status, 25 December 2026: Mummy speaks Hindi.** `npm run voice` records her scripted lines and the game plays them. The other ten languages are not recorded yet, so she uses speech bubbles there. Everything else on this page is the plan, and it will be corrected as each part lands. `hello_sarvam.py` is one chat call for checking a key.
+**Status, 25 December 2026: Mummy speaks all 11 languages.** `npm run voice` recorded her 165 scripted lines and the game plays them. Sarvam speech to text heard the right words in every recording. No native speaker has judged how she sounds yet. Everything else on this page is the plan, and it will be corrected as each part lands. `hello_sarvam.py` is one chat call for checking a key.
 
 ## The idea
 
@@ -44,6 +44,17 @@ Her scripted lines never change during a game, so they are recorded once and shi
 4. Run `npm run voice`. It records 15 lines in each language, about 6,100 characters in all, and skips what is already done.
 
 `web/voice/index.json` maps the exact words to a file. If somebody edits a line, the old recording no longer matches, so Mummy shows the bubble without saying the old words. `npm run check` lists those lines, and `npm run voice` records them again. After changing the speaker, add `--force`.
+
+These speakers made the recordings in the repository. Punjabi uses Sarvam's default model, because the newer catalogue had no Punjabi woman.
+
+| Language  | Speaker                      | Language | Speaker                    |
+| --------- | ---------------------------- | -------- | -------------------------- |
+| Hindi     | `priya_hi_recovery`          | Marathi  | `ishita_mr_conversational` |
+| English   | `simran_en_recovery`         | Gujarati | `pooja_gu_conversational`  |
+| Kannada   | `chaitra_kn_conversation`    | Bengali  | `roopa_bn_conversational`  |
+| Tamil     | `thenmozhi_ta_customer`      | Punjabi  | `priya`                    |
+| Telugu    | `harika_te_stories_dramatic` | Odia     | `barsha_or_stories`        |
+| Malayalam | `anagha_ml_companion`        |          |                            |
 
 In the game, her voice is muffled while she is behind the door and clears as she gets closer. Answering cuts her question off. The mute button covers her too.
 

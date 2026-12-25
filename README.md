@@ -146,16 +146,16 @@ npm run voice -- hi              # record Hindi; with no language, all 11
 
 ## What works today
 
-| Part                                                    | State                            |
-| ------------------------------------------------------- | -------------------------------- |
-| 3D kitchen, characters, falling things, sound           | Working                          |
-| Three questions, suspicion, story memory, three endings | Working                          |
-| 11 languages                                            | Working, drafts                  |
-| One Sarvam chat call from Python                        | Written, not yet run with a key  |
-| Mummy's voice (Sarvam text to speech)                   | Working in Hindi, others to come |
-| Speaking your own excuse (Sarvam speech to text)        | Planned                          |
-| Mummy replying to what you really said (Sarvam chat)    | Planned                          |
-| Sharing the recording of your worst excuse              | Planned                          |
+| Part                                                    | State                           |
+| ------------------------------------------------------- | ------------------------------- |
+| 3D kitchen, characters, falling things, sound           | Working                         |
+| Three questions, suspicion, story memory, three endings | Working                         |
+| 11 languages                                            | Working, drafts                 |
+| One Sarvam chat call from Python                        | Written, not yet run with a key |
+| Mummy's voice (Sarvam text to speech)                   | Working in all 11 languages     |
+| Speaking your own excuse (Sarvam speech to text)        | Planned                         |
+| Mummy replying to what you really said (Sarvam chat)    | Planned                         |
+| Sharing the recording of your worst excuse              | Planned                         |
 
 Mummy's lines are scripted for now, and she speaks the ones that have been recorded. [docs/SARVAM.md](docs/SARVAM.md) explains how each Sarvam product fits, and what the game does when one is slow or down.
 
