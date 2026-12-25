@@ -8,9 +8,10 @@ Raat Ke 2 Baje is a static 3D browser game with one job: make a 2 AM kitchen rai
 | ------------------------- | ------------------------------------------------------ |
 | `npm start`               | Play at http://localhost:8000                          |
 | `npm run check`           | Language packs, files, syntax, leaked keys, formatting |
-| `npm test`                | Voice, then three full games, one per ending           |
+| `npm test`                | Voice, the later levels, then one full game per ending |
 | `npm test -- --all`       | Every language at 360 px                               |
 | `npm run voice -- --list` | Which of Mummy's lines have no recording               |
+| `npm run clues`           | Neighbours' words in every script, with Sarvam         |
 | `npm run format`          | Format our code                                        |
 | `npm run models -- dabba` | Export one prop from `models/`                         |
 

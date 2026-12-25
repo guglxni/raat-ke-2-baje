@@ -17,7 +17,7 @@ export const languages = () =>
     .filter((f) => f.endsWith('.json'))
     .map((f) => f.replace('.json', ''));
 
-// Everything Mummy can say. The angrier the line, the faster she says it.
+// Everything Mummy can say, and the neighbours, who borrow her voice in their own language. The angrier the line, the faster she says it.
 export function mummyLines(pack) {
   return [
     ...pack.rounds.flatMap((r, i) => [
@@ -27,6 +27,11 @@ export function mummyLines(pack) {
     { id: 'changed', text: pack.changed, pace: 1.05 },
     { id: 'silent', text: pack.silent, pace: 1 },
     { id: 'caught', text: pack.caught, pace: 1.15 },
+    { id: 'aunty-sleep', text: pack.building.sleep, pace: 1 },
+    { id: 'aunty-what', text: pack.building.what, pace: 1.05 },
+    { id: 'chit-reading', text: pack.chit.reading, pace: 1 },
+    { id: 'chit-unclear', text: pack.chit.unclear, pace: 1 },
+    ...pack.chit.notes.map((n) => ({ id: `chit-${n.story}`, text: n.reply, pace: 1 })),
   ];
 }
 

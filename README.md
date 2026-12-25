@@ -58,6 +58,13 @@ So the game is about excuses. Mummy remembers what you told her. Change your sto
 
 There are three endings: caught, got away with it, and the two-packet win.
 
+### Two more levels
+
+Pick a level on the title card. Winning one offers the next.
+
+- **Neighbours.** The cooker whistle woke three aunties, and each shouts in a different Indian language. Work out which one, and the kid hushes her in it. First you see her own script, then her words in your script, then you only hear her. Two mistakes wake Mummy.
+- **The note.** The noodles are gone. Write Mummy a note with your finger and stick it on the fridge. Own up, claim you only drank water, or blame the cat. If she can't read it, she asks you what it says.
+
 ## Screens
 
 <table>
@@ -121,7 +128,7 @@ The game picks a level for your device and steps down by itself if frames are sl
 
 ### Check your Sarvam key
 
-The game never needs a key. Only recording Mummy's voice does. To confirm that yours works:
+The game never needs a key. Recording Mummy's voice, making the neighbours' clues and reading the note on the fridge do. To confirm that yours works:
 
 ```bash
 cp .env.example .env          # then paste your key into .env
@@ -142,6 +149,13 @@ npm run voice -- hi              # record Hindi; with no language, all 11
 
 [docs/SARVAM.md](docs/SARVAM.md#mummys-voice) has the settings.
 
+### The two later levels
+
+```bash
+npm run clues                    # spell the neighbours' words in every script, once
+npm start                        # with a key in .env, Sarvam reads the note on the fridge
+```
+
 `.env` is ignored by git. Never put a key in anything under `web/`, because everyone who opens the page can read it.
 
 ## What works today
@@ -153,6 +167,11 @@ npm run voice -- hi              # record Hindi; with no language, all 11
 | 11 languages                                            | Working, drafts                 |
 | One Sarvam chat call from Python                        | Written, not yet run with a key |
 | Mummy's voice (Sarvam text to speech)                   | Working in all 11 languages     |
+| Neighbours level, with the recorded voices              | Working in all 11 languages     |
+| Neighbours' words in your script (transliteration)      | Written, not yet run with a key |
+| The note on the fridge, with Mummy asking what it says  | Working in all 11 languages     |
+| Sarvam reading your handwriting (Decisions API)         | Written, not yet run with a key |
+| Neighbours' answers and Mummy's note lines, out loud    | Not recorded yet, bubbles only  |
 | Speaking your own excuse (Sarvam speech to text)        | Planned                         |
 | Mummy replying to what you really said (Sarvam chat)    | Planned                         |
 | Sharing the recording of your worst excuse              | Planned                         |
@@ -190,7 +209,8 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the turn loop, the languag
 npm install                      # test tools only; the game itself needs none
 npx playwright install chromium
 npm run check                    # language packs, files, syntax, leaked keys, formatting
-npm test                         # Mummy's voice with stand-in tones, then three full games
+npm test                         # Mummy's voice and the later levels with stand-ins, then three full games
+node tests/levels.mjs --all      # the two later levels in every language
 npm test -- --all                # plays every language on a 360 px phone screen
 ```
 

@@ -21,7 +21,9 @@ const shape = (value, path = '') => {
   return [`${path}:${typeof value}`];
 };
 const rules = (pack) =>
-  pack.rounds.map((r) => r.excuses.map((e) => `${e.story}:${e.shak}`).join(' ')).join(' / ');
+  [...pack.rounds.map((r) => r.excuses), pack.chit.notes]
+    .map((list) => list.map((e) => `${e.story}:${e.shak}`).join(' '))
+    .join(' / ');
 const main = read('web/js/main.js');
 const listed = [...main.match(/const LANGS = \[([^\]]+)\]/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
 const files = readdirSync('web/lang').map((f) => f.replace('.json', ''));
@@ -36,6 +38,8 @@ for (const f of files) {
   for (const k of got) if (!want.has(k)) fail(`${f}.json has an extra ${k}`);
   if (rules(pack) !== rules(hindi)) fail(`${f}.json has different stories or scores from hi.json`);
 }
+
+for (const l of files) if (!hindi.langs[l]) fail(`the packs have no name for "${l}" under langs`);
 
 // 2. Everything the page and the scene ask for exists.
 const importMap = JSON.parse(
@@ -72,11 +76,16 @@ for (const [f, lines] of Object.entries(voices)) {
   }
 }
 
+for (const [f, clues] of Object.entries(JSON.parse(read('web/clues.json'))))
+  for (const [her, clue] of Object.entries(clues))
+    if (JSON.parse(read(`web/lang/${her}.json`)).rounds[1].ask !== clue.of)
+      console.log(`Old clue, run npm run clues: ${her} for ${f}`);
+
 // 4. Our own scripts parse.
 for (const dir of ['web/js', 'tools', 'tests'])
   for (const f of readdirSync(dir).filter((f) => /\.m?js$/.test(f)))
     try {
-      execFileSync(process.execPath, ['--check', '--experimental-default-type=module', join(dir, f)], {
+      execFileSync(process.execPath, ['--check', join(dir, f)], {
         stdio: 'pipe',
       });
     } catch (e) {

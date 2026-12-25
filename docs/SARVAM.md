@@ -58,6 +58,24 @@ These speakers made the recordings in the repository. Punjabi uses Sarvam's defa
 
 In the game, her voice is muffled while she is behind the door and clears as she gets closer. Answering cuts her question off. The mute button covers her too.
 
+The recorder also knows seven newer lines: two that the neighbours answer with, and five about the note on the fridge. They are not recorded yet, so they show as bubbles.
+
+## The neighbours
+
+Three aunties call out in three languages, using the recordings above. For the second one, the bubble shows her words spelled in the player's own script, which is what [transliteration](https://docs.sarvam.ai/api-reference/text/transliterate-text) does.
+
+The words never change, so `npm run clues` makes all of them once and saves `web/clues.json`. Sarvam goes between English letters and an Indian script, so each line passes through English letters on the way. Until that file is filled, the second aunty shows her own script.
+
+## The note on the fridge
+
+The browser sends the drawing to `POST /api/note` on our server (`tools/note.mjs`). The server sends it to Sarvam's [Decisions API](https://docs.sarvam.ai/api/token-factory/decisions-api), with a model that reads images, and asks one question with four answers: it owns up, it says water, it blames the cat, or it can't be read. The game gets one of those words and nothing else, and its score comes from the language pack.
+
+Below 50% certainty, after 6 seconds, or without a server, Mummy says she can't read it and asks what it says. That is also what a static host such as GitHub Pages gets.
+
+The server refuses other websites and stops at 20 notes a minute, so that nobody can spend the key. A note is not stored. `SARVAM_NOTE_MODEL` changes the model.
+
+**Not run with a real key yet.** The tests use a stand-in that answers in the documented format.
+
 ## Rules
 
 1. **The key stays on a server.** The browser talks to our server, never to Sarvam. Nothing under `web/` may contain a key.

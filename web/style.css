@@ -458,12 +458,22 @@ svg .thick {
   border-top: 18px solid var(--cream);
   border-left: 0;
 }
+#bubble small {
+  display: block;
+  margin-top: 5px;
+  font-size: 15px;
+  line-height: 1.25;
+  opacity: 0.75;
+}
 #bubble.me {
   transform-origin: 50% 110%;
 }
 #bubble.me p {
   background: var(--razai);
   color: #fff;
+}
+#bubble.out::after {
+  left: calc(var(--tail, 50%) - 6px);
 }
 #bubble.me::after {
   left: calc(var(--tail, 50%) - 6px);
@@ -620,6 +630,49 @@ svg .thick {
   background: var(--razai);
 }
 
+/* the note on the fridge */
+#chit {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(500px, calc(100vw - 24px));
+  animation: rise 0.45s var(--spring);
+}
+#chit p {
+  color: var(--bulb);
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 700;
+  text-shadow: 0 2px 6px #000;
+  margin: 0 6px 10px;
+}
+#paper {
+  position: static;
+  height: auto;
+  aspect-ratio: 5 / 3;
+  border-radius: 6px;
+  touch-action: none;
+  cursor: crosshair;
+  box-shadow: 0 10px 24px #0009;
+}
+#chit div {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 9px;
+  margin-top: 12px;
+}
+#chit button {
+  min-height: 52px;
+  border-radius: 17px;
+  background: var(--key);
+}
+#chit #stick {
+  background: var(--razai);
+  color: #fff;
+  box-shadow: 0 5px 0 #8f2412;
+}
+
 #card {
   position: fixed;
   left: 50%;
@@ -696,6 +749,38 @@ svg .thick {
 #recap i {
   font-style: normal;
   color: var(--bulb);
+}
+#picture {
+  display: block;
+  width: min(220px, 70%);
+  margin: 4px auto 16px;
+  transform: rotate(-3deg);
+  box-shadow: 0 6px 14px #0008;
+}
+#levels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin-bottom: 10px;
+}
+#levels button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 58px;
+  padding: 5px 4px;
+  border-radius: 12px;
+  background: var(--key);
+  font-size: 15px;
+  line-height: 1.15;
+}
+#levels svg {
+  width: 20px;
+}
+#levels button[aria-pressed='true'] {
+  background: var(--cream);
+  color: var(--ink);
 }
 #langs {
   display: grid;

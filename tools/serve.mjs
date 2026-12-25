@@ -1,8 +1,11 @@
-// A tiny static server for web/, so the game runs with nothing but Node.
+// A tiny static server for web/, so the game runs with nothing but Node. With a Sarvam key in .env it also
+// reads the note on the fridge.
 import { createServer } from 'node:http';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { handleNote } from './note.mjs';
 
 const ROOT = fileURLToPath(new URL('../web', import.meta.url));
 const TYPES = {
@@ -16,8 +19,9 @@ const TYPES = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-export function serve(port = 8000, host = '127.0.0.1') {
+export function serve(port = 8000, host = '127.0.0.1', options = {}) {
   const server = createServer(async (req, res) => {
+    if (req.method === 'POST' && req.url === '/api/note') return handleNote(req, res, options.note);
     try {
       const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
       const file = normalize(join(ROOT, path.endsWith('/') ? path + 'index.html' : path));
@@ -35,6 +39,8 @@ export function serve(port = 8000, host = '127.0.0.1') {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const env = fileURLToPath(new URL('../.env', import.meta.url));
+  if (existsSync(env)) process.loadEnvFile(env);
   // Set HOST=0.0.0.0 to open the game from a phone on the same Wi-Fi.
   const { url } = await serve(Number(process.env.PORT) || 8000, process.env.HOST || '127.0.0.1');
   console.log(`Raat Ke 2 Baje is running at ${url}`);
