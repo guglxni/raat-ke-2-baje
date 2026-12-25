@@ -71,7 +71,7 @@ There are two ways to Sarvam, and the game picks by itself:
 | Way          | Sarvam service                    | How the words arrive                                 | Tried with the real service                   |
 | ------------ | --------------------------------- | ---------------------------------------------------- | --------------------------------------------- |
 | Live         | Realtime speech to text, a socket | While the player talks                               | Not yet, only with a stand-in for the service |
-| Clip by clip | Speech to text, one request each  | The sound so far, sent again about every half second | Yes, whole games                              |
+| Clip by clip | Speech to text, one request each  | The sound so far, sent again about every half second | Yes, a whole game in all 11 languages         |
 
 Clip by clip takes over when the live connection does not start within 2.5 seconds, or breaks.
 
