@@ -10,6 +10,12 @@
 - Mummy hears how you say it. Whispering, stumbling and shouting raise her suspicion, and a steady voice lowers it.
 - Mummy can speak. `npm run voice` records her lines with Sarvam text to speech, and the game plays them, muffled until she comes closer. All 209 lines are recorded, in all 11 languages.
 
+### Fixed
+
+- Play again goes back to the title, where you can pick another language.
+- The microphone icon no longer fills the card in Safari.
+- The game starts even when the browser never opens the microphone.
+
 ## 0.2.0, 25 December 2026
 
 ### Added

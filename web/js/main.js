@@ -11,6 +11,7 @@ const LANGS = ['hi', 'en', 'kn', 'ta', 'te', 'ml', 'mr', 'gu', 'bn', 'pa', 'od']
 const LIMIT = 75; // suspicion at which Mummy switches the light on
 const ANSWER_MS = 8000;
 const SPEAK_MS = 10000; // saying it takes longer than tapping it
+const MIC_MS = 8000; // to open the microphone, with time to answer the browser's question
 const GRACE_MS = 3500; // for a player who is still talking when the match burns out
 const $ = (id) => document.getElementById(id),
   wide = () => innerWidth >= 900;
@@ -493,6 +494,28 @@ async function win(truth, gone) {
   closeMic();
   card(truth ? 'truth' : 'win', ...(truth ? L.end.truth : L.end.win), L.ui.again);
 }
+// Back to the title and the languages, with the kitchen as it was.
+async function home() {
+  if (state === 'opening') return;
+  state = 'opening';
+  run++;
+  sfx.tap();
+  await iris(true);
+  tidy();
+  state = 'menu';
+  card('', L.ui.title, L.ui.intro, L.ui.start);
+  iris(false);
+}
+function tidy() {
+  round = 0;
+  story = null;
+  said = [];
+  remarked.clear();
+  world.reset();
+  setShak(12);
+  setClock(0);
+  hush();
+}
 async function begin() {
   if (state === 'opening' || !canPlay) return;
   const from = state;
@@ -501,18 +524,16 @@ async function begin() {
   startAudio();
   loadVoice(lang);
   sfx.tap();
-  if (speaking) await openMic().catch(() => micOff());
+  if (speaking)
+    // A browser can leave this hanging. The game starts anyway, and is tapped.
+    await Promise.race([openMic(), wait(MIC_MS).then(() => Promise.reject())]).catch(() => {
+      closeMic();
+      micOff();
+    });
   await iris(true);
-  round = 0;
-  story = null;
-  said = [];
-  remarked.clear();
-  world.reset();
-  setShak(12);
-  setClock(0);
+  tidy();
   $('card').hidden = true;
   $('hud').hidden = false;
-  hush();
   Object.assign(world.view, { right: 0, top: wide() ? 0.1 : 0.16, bottom: wide() ? 0.12 : 0.24 });
   world.resize();
   nextGoal();
@@ -521,7 +542,7 @@ async function begin() {
 }
 
 // ---------- input ----------
-$('go').onclick = begin;
+$('go').onclick = () => (state === 'end' ? home() : begin());
 let muted = false;
 const drawSound = () => {
   $('sound').innerHTML = icon(muted ? 'off' : 'on');

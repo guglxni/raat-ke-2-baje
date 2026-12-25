@@ -69,6 +69,13 @@ async function play({ lang, picks, end }) {
   await look('ending');
   const got = await page.getAttribute('#card', 'class');
   if (got !== end) issues.push(`expected the ${end} ending, got ${got}`);
+  await page.click('#go'); // Play again
+  await state('menu');
+  await page.waitForSelector('#langs:not([hidden])');
+  await look('back at the menu');
+  await page.click('#go');
+  await state('walk');
+  if (await page.isVisible('#card')) issues.push('the second game did not start');
   await page.close();
   failed += issues.length ? 1 : 0;
   console.log(`${issues.length ? 'FAIL' : 'ok  '} ${lang}  ${end}`);
