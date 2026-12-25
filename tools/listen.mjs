@@ -9,6 +9,9 @@ const SARVAM = 'https://api.sarvam.ai';
 const LONGEST_MS = 25_000; // one answer, with room to spare
 const LARGEST = 44 + 32 * LONGEST_MS; // the same length as 16 kHz, 16-bit WAV
 const PER_MINUTE = 150; // requests from one address: a clip every half second, and some slack
+const BYTES_PER_SECOND = 32_000;
+// The part of a WAV header that says 16 kHz, 16-bit, mono. Anything else could hide hours of sound in a small file.
+const FORMAT = Buffer.from('01000100803e0000007d000002001000', 'hex');
 const CODES = {
   hi: 'hi-IN',
   en: 'en-IN',
@@ -27,6 +30,24 @@ export function createListener({ upstream = SARVAM, perMinute = PER_MINUTE } = {
   const key = () => process.env.SARVAM_API_KEY;
   const model = () => process.env.SARVAM_STT_MODEL;
   const seen = new Map();
+  // LISTEN_MINUTES_A_DAY caps the sound sent to Sarvam for all players together. Without it there is no cap.
+  const allowed = () => Number(process.env.LISTEN_MINUTES_A_DAY || Infinity) * 60;
+  let day = '',
+    used = 0; // seconds
+  const spent = () => {
+    const today = new Date().toISOString().slice(0, 10);
+    if (day !== today) [day, used] = [today, 0];
+    return !(used < allowed());
+  };
+  // Behind a proxy every player seems to have the proxy's address. The proxy adds the real one last.
+  const address = (req) =>
+    process.env.BEHIND_PROXY
+      ? (req.headers['x-forwarded-for'] ?? '')
+          .split(',')
+          .at(-1)
+          .trim()
+          .replace(/^(\d+\.\d+\.\d+\.\d+|\[.*\]):\d+$/, '$1')
+      : req.socket.remoteAddress;
   setInterval(() => seen.clear(), 60_000).unref();
 
   // Returns the language, or the HTTP status that explains the refusal. Other sites must not spend this key.
@@ -41,9 +62,10 @@ export function createListener({ upstream = SARVAM, perMinute = PER_MINUTE } = {
     if (!key()) return { status: 503 };
     if (!from || from !== req.headers.host) return { status: 403 };
     if (!code) return { status: 400 };
-    const count = (seen.get(req.socket.remoteAddress) ?? 0) + 1;
-    seen.set(req.socket.remoteAddress, count);
-    return count > perMinute ? { status: 429 } : { code };
+    const who = address(req);
+    const count = (seen.get(who) ?? 0) + 1;
+    seen.set(who, count);
+    return count > perMinute || spent() ? { status: 429 } : { code };
   }
 
   async function clip(req, res) {
@@ -61,6 +83,8 @@ export function createListener({ upstream = SARVAM, perMinute = PER_MINUTE } = {
       else if (size > 4 * LARGEST) return req.destroy();
     }
     if (size > LARGEST) return reply(413);
+    if (!Buffer.concat(parts).subarray(20, 36).equals(FORMAT)) return reply(415);
+    used += Math.max(1, Math.ceil((size - 44) / BYTES_PER_SECOND)); // Sarvam rounds up too
     const form = new FormData();
     form.set('file', new Blob(parts, { type: 'audio/wav' }), 'answer.wav');
     form.set('language_code', code);
@@ -126,11 +150,17 @@ export function createListener({ upstream = SARVAM, perMinute = PER_MINUTE } = {
       };
       const limit = setTimeout(stop, LONGEST_MS);
       for (const s of [socket, sarvam]) s.on('close', stop).on('error', stop);
+      let sent = 0;
+      socket.on('data', (d) => {
+        sent += d.length;
+        used += d.length / BYTES_PER_SECOND;
+        if (sent > 1.5 * LARGEST || spent()) stop(); // faster than anybody can talk, or the day is used up
+      });
       socket.pipe(sarvam).pipe(socket);
     });
     socket.on('close', () => out.destroy());
     out.end();
   }
 
-  return { ready: () => Boolean(key()), clip, live };
+  return { ready: () => Boolean(key()) && !spent(), clip, live };
 }

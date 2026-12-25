@@ -15,6 +15,7 @@
     "format": "prettier --write .",
     "test": "node tests/voice.mjs && node tests/tone.mjs && node tests/speak.mjs && node tests/playthrough.mjs",
     "test:speak": "node tests/speak.mjs",
+    "deploy": "sh tools/deploy.sh",
     "voice": "node tools/voice.mjs",
     "models": "node tools/build-models.mjs"
   },
