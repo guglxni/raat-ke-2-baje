@@ -2,15 +2,16 @@
 
 These files are included in `web/vendor`, each with its full licence text beside it.
 
-| Library                                                    | Version | Licence     | Used for                   |
-| ---------------------------------------------------------- | ------- | ----------- | -------------------------- |
-| [three.js](https://github.com/mrdoob/three.js)             | 0.187   | MIT         | 3D rendering               |
-| [postprocessing](https://github.com/pmndrs/postprocessing) | 6.39.6  | Zlib        | Bloom, grain, tone mapping |
-| [n8ao](https://github.com/N8python/n8ao)                   | 2.1.2   | CC0 1.0     | Contact shadows            |
-| [Rapier](https://github.com/dimforge/rapier)               | 0.21    | Apache 2.0  | Physics                    |
-| [Baloo 2 family](https://github.com/EkType/Baloo2)         |         | SIL OFL 1.1 | Fonts for every script     |
+| Library                                                    | Version | Licence     | Used for                    |
+| ---------------------------------------------------------- | ------- | ----------- | --------------------------- |
+| [three.js](https://github.com/mrdoob/three.js)             | 0.187   | MIT         | 3D rendering                |
+| [postprocessing](https://github.com/pmndrs/postprocessing) | 6.39.6  | Zlib        | Bloom, grain, tone mapping  |
+| [n8ao](https://github.com/N8python/n8ao)                   | 2.1.2   | CC0 1.0     | Contact shadows             |
+| [Rapier](https://github.com/dimforge/rapier)               | 0.21    | Apache 2.0  | Physics                     |
+| [pitchy](https://github.com/ianprime0509/pitchy)           | 4.1.0   | MIT         | Pitch of the player's voice |
+| [Baloo 2 family](https://github.com/EkType/Baloo2)         |         | SIL OFL 1.1 | Fonts for every script      |
 
-`postprocessing.js`, `n8ao.js` and `rapier.js` are packed as single files for the browser. Their code is otherwise unchanged.
+`postprocessing.js`, `n8ao.js`, `rapier.js` and `pitchy.js` (which includes fft.js, MIT) are packed as single files for the browser. Their code is otherwise unchanged.
 
 Used while building, and not shipped with the game:
 

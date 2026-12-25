@@ -24,6 +24,12 @@
       { "story": "truth", "say": "I'm hungry, Mummy. Can I make noodles?", "shak": -20, "reply": "Make two packets. I'm also coming." } ] }
   ],
   "changed": "First you told me something else!",
+  "tone": {
+    "steady": "Very confident voice. Hmm.",
+    "whisper": "Why are you whispering? What are you hiding?",
+    "shaky": "Why so many pauses? Making it up, are you?",
+    "shout": "Don't shout! You'll wake the whole colony."
+  },
   "silent": "Why so quiet? Means something is there.",
   "caught": "Enough! I'm putting the light on.",
   "end": {

@@ -25,6 +25,7 @@ export function mummyLines(pack) {
       ...r.excuses.map((e) => ({ id: `${i + 1}-${e.story}`, text: e.reply, pace: 1 })),
     ]),
     { id: 'changed', text: pack.changed, pace: 1.05 },
+    ...Object.entries(pack.tone).map(([k, text]) => ({ id: `tone-${k}`, text, pace: 1.05 })),
     { id: 'silent', text: pack.silent, pace: 1 },
     { id: 'caught', text: pack.caught, pace: 1.15 },
   ];

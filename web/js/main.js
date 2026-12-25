@@ -1,9 +1,10 @@
 import { createScene } from './kitchen.js';
 import { startAudio, setMuted, setTension, quieten, sfx } from './audio.js';
 import { loadVoice, speak, hushVoice } from './voice.js';
-import { openMic, closeMic } from './mic.js';
+import { openMic, closeMic, onAudio } from './mic.js';
 import { canListen, listen } from './listen.js';
 import { match } from './match.js';
+import { listenForTone, TONE_SHAK } from './tone.js';
 
 const LANGS = ['hi', 'en', 'kn', 'ta', 'te', 'ml', 'mr', 'gu', 'bn', 'pa', 'od'];
 const LIMIT = 75; // suspicion at which Mummy switches the light on
@@ -46,6 +47,7 @@ let L = packs.hi,
   anchor = null,
   minute = 0,
   said = [],
+  remarked = new Set(), // tones Mummy has already commented on in this game
   run = 0,
   canSpeak = false, // a server that can listen is behind this page
   speaking = false; // the player chose to say the excuses aloud
@@ -235,6 +237,7 @@ function askExcuse(list) {
       order = [...list].sort(() => Math.random() - 0.5),
       timers = [];
     let ear = null,
+      toneHeard = null,
       latest = null,
       likely = null, // the last good guess in this sentence
       before = '', // sentences already finished: some excuses have two, with a breath between
@@ -244,6 +247,7 @@ function askExcuse(list) {
         over = true;
         timers.forEach(clearTimeout);
         ear?.stop();
+        toneHeard?.(false);
         if (speaking) quieten(false);
         removeEventListener('keydown', key);
         $('excuses').hidden = true;
@@ -297,9 +301,10 @@ function askExcuse(list) {
     };
     const accept = (hit) => {
       ear.stop(); // later words must not change the answer
+      const tone = toneHeard(true);
       box.children[hit.index].classList.add('chosen');
       sfx.tap();
-      timers.push(setTimeout(() => finish({ ...order[hit.index], spoken: true }), 450)); // long enough to see it
+      timers.push(setTimeout(() => finish({ ...order[hit.index], spoken: true, tone }), 450)); // long enough to see it
     };
     const hear = (text, ended) => {
       if (over) return;
@@ -338,6 +343,7 @@ function askExcuse(list) {
         () => {
           quieten(true);
           ear = listen(lang, hear);
+          toneHeard = listenForTone(onAudio);
           $('answerLabel').textContent = L.ui.listen;
           $('excuses').className = 'listening';
           light(SPEAK_MS);
@@ -406,9 +412,14 @@ async function encounter() {
     await wait(340);
   }
   if (gone()) return; // the pause while she thinks
+  const tone = pick?.tone; // only an answer said aloud has one
   const changed = pick && pick.story !== 'truth' && story && pick.story !== story;
-  setShak(shak + (pick ? pick.shak + (changed ? 12 : 0) : 25), true);
-  const lines = pick ? [...(changed ? [L.changed] : []), pick.reply] : [L.silent];
+  setShak(shak + (pick ? pick.shak + (changed ? 12 : 0) + (TONE_SHAK[tone] ?? 0) : 25), true);
+  const remark = tone && !changed && !remarked.has(tone);
+  if (remark) remarked.add(tone);
+  const lines = pick
+    ? [...(changed ? [L.changed] : []), ...(remark ? [L.tone[tone]] : []), pick.reply]
+    : [L.silent];
   if (pick) story = pick.story;
   said.push([pick ? pick.story : 'quiet', pick ? pick.say : '…', lines.join(' ')]);
   world.S.wag = shak > LIMIT * 0.5 ? 1 : 0;
@@ -491,6 +502,7 @@ async function begin() {
   round = 0;
   story = null;
   said = [];
+  remarked.clear();
   world.reset();
   setShak(12);
   setClock(0);

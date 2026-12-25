@@ -13,7 +13,7 @@
     "start": "node tools/serve.mjs",
     "check": "node tools/check.mjs && prettier --check .",
     "format": "prettier --write .",
-    "test": "node tests/voice.mjs && node tests/speak.mjs && node tests/playthrough.mjs",
+    "test": "node tests/voice.mjs && node tests/tone.mjs && node tests/speak.mjs && node tests/playthrough.mjs",
     "test:speak": "node tests/speak.mjs",
     "voice": "node tools/voice.mjs",
     "models": "node tools/build-models.mjs"
