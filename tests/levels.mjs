@@ -153,7 +153,7 @@ async function fridge(lang, reads, pick, kind) {
   }
   await ending(page, kind);
   assert.ok(await page.isVisible('#picture'), 'the ending shows your note');
-  const mine = sent.find((c) => c.body.state.includes(`in ${name},`));
+  const mine = sent.findLast((c) => c.body.state.includes(`in ${name},`));
   assert.match(mine.body.images[0], /^data:image\/jpeg;base64,/);
   await page.close();
   console.log(`ok   note, ${lang}, ${reads ?? 'unreadable'}, ${kind}`);
