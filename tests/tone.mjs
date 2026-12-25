@@ -5,18 +5,36 @@ import { chromium } from 'playwright';
 import { serve } from '../tools/serve.mjs';
 import { languages, readPack } from '../tools/voice.mjs';
 
-// Plain: a buzz with a voice's pitch. Whisper: noise. Shout: the buzz, far too loud. Each after a silence.
-const MIC = `
-  export const openMic = async () => {}, closeMic = () => {};
-  export function onAudio(callback) {
-    const rate = 48000, x = new Float32Array(rate * 2);
-    for (let i = rate / 2; i < x.length; i++) {
-      const buzz = Math.sin(i * 0.029) + Math.sin(i * 0.058) / 2;
-      x[i] = window.answer === 'whisper' ? Math.random() * 0.1 - 0.05 : buzz * (window.answer === 'shout' ? 0.6 : 0.1);
-    }
-    callback(x, rate);
-    return () => {};
+// Stands in for speech to text: two seconds after the player's turn starts, it hears the right excuse.
+const LISTEN = `
+  export const canListen = async () => true;
+  export function listen(lang, onText) {
+    window.talk();
+    const t = setTimeout(() => onText(window.sentence, true), 2000);
+    return { busy: () => false, stop: () => clearTimeout(t) };
   }`;
+// The player's voice, through the game's real microphone code. Plain: a buzz with a voice's pitch.
+// Whisper: noise. Shout: the buzz, far too loud.
+const voices = () => {
+  let ctx, out;
+  navigator.mediaDevices.getUserMedia = async () => {
+    ctx = new AudioContext();
+    out = ctx.createMediaStreamDestination();
+    return out.stream;
+  };
+  window.talk = () => {
+    const s = ctx.createBufferSource();
+    s.buffer = ctx.createBuffer(1, ctx.sampleRate * 1.2, ctx.sampleRate);
+    const d = s.buffer.getChannelData(0);
+    for (let i = 0; i < d.length; i++) {
+      const buzz = Math.sin(i * 0.029) + Math.sin(i * 0.058) / 2;
+      if (window.answer === 'whisper') d[i] = Math.random() * 0.1 - 0.05;
+      else d[i] = buzz * (window.answer === 'shout' ? 0.6 : 0.1);
+    }
+    s.connect(out);
+    s.start(ctx.currentTime + 0.3);
+  };
+};
 
 const { server, url } = await serve(0);
 const browser = await chromium.launch({
@@ -52,6 +70,12 @@ try {
       for (let i = 0; i < n; i++) out.set(x.subarray(i * word, (i + 1) * word), i * (word + gap));
       return out;
     };
+    const again = (x) => {
+      const out = new Float32Array(x.length * 2 + rate * 2); // not understood, so it is said once more
+      out.set(x);
+      out.set(x, x.length + rate * 2);
+      return out;
+    };
     const click = (x) => {
       const out = new Float32Array(x.length + rate * 2); // a key press, then two seconds of thinking
       out.fill(0.4, 100, 300);
@@ -71,6 +95,7 @@ try {
         plain: hear(mic(x, 0.5)),
         far: hear(mic(x, 0.08)),
         afterClick: hear(mic(click(x), 0.5)),
+        secondTry: hear(mic(again(x), 0.5)),
         whisper: hear(mic(whisper(x), 0.5)),
         gaps: hear(mic(gaps(x), 0.5)),
         overdriven: hear(mic(x, 5)),
@@ -87,6 +112,7 @@ try {
         plain: 'steady',
         far: 'steady',
         afterClick: 'steady',
+        secondTry: 'steady',
         whisper: 'whisper',
         gaps: 'shaky',
         overdriven: 'shout',
@@ -97,17 +123,18 @@ try {
     );
   console.log(`ok   tone of voice in ${languages().length} languages`);
 
-  // A whole game with a stand-in microphone. Every answer counts as spoken, and `answer` is what it heard.
+  // A whole game, said aloud.
   const game = await browser.newPage({ viewport: { width: 360, height: 700 } });
   const errors = [];
   game.on('pageerror', (e) => errors.push(e.message));
   const pack = readPack('en');
-  for (const r of pack.rounds) for (const e of r.excuses) e.spoken = true;
-  await game.route('**/lang/en.json', (r) => r.fulfill({ json: pack }));
-  await game.route('**/js/mic.js', (r) => r.fulfill({ contentType: 'text/javascript', body: MIC }));
+  await game.addInitScript(voices);
+  await game.route('**/js/listen.js', (r) => r.fulfill({ contentType: 'text/javascript', body: LISTEN }));
   await game.goto(`${url}/?q=0`);
   await game.waitForFunction(() => window.game?.state === 'menu', null, { timeout: 90_000 });
   await game.click('[data-l=en]');
+  await game.click('#speak');
+  await game.waitForSelector('#speak[aria-pressed=true]');
   await game.click('#go');
   const shak = [];
   for (const [i, [story, voice]] of [
@@ -117,16 +144,16 @@ try {
   ].entries()) {
     await game.waitForFunction(() => window.game.state === 'walk', null, { timeout: 90_000 });
     await game.evaluate(
-      async ([n, voice]) => {
+      async ([n, voice, say]) => {
         window.answer = voice;
+        window.sentence = say;
         const { STATIONS } = await import('./js/kitchen.js');
         window.game.world.moveTo(STATIONS[n].x, STATIONS[n].z);
       },
-      [i, voice],
+      [i, voice, pack.rounds[i].excuses.find((e) => e.story === story).say],
     );
-    await game.waitForSelector('#excuses:not([hidden])', { timeout: 90_000 });
+    await game.waitForSelector('#excuses.listening:not([hidden])', { timeout: 90_000 });
     const before = await game.evaluate(() => window.game.shak);
-    await game.evaluate((s) => document.querySelector(`#buttons [data-s=${s}]`).click(), story);
     await game.waitForFunction((b) => window.game.shak !== b, before, { timeout: 90_000 });
     shak.push((await game.evaluate(() => window.game.shak)) - before);
   }

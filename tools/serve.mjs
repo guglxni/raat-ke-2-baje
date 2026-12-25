@@ -1,8 +1,10 @@
-// A tiny static server for web/, so the game runs with nothing but Node.
+// A tiny server for web/, so the game runs with nothing but Node. With a Sarvam key it also listens to the player.
 import { createServer } from 'node:http';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createListener } from './listen.mjs';
 
 const ROOT = fileURLToPath(new URL('../web', import.meta.url));
 const TYPES = {
@@ -16,18 +18,24 @@ const TYPES = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-export function serve(port = 8000, host = '127.0.0.1') {
+export function serve(port = 8000, host = '127.0.0.1', listener = createListener()) {
   const server = createServer(async (req, res) => {
     try {
       const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      if (path === '/listen') return await listener.clip(req, res);
+      if (path === '/speech.json')
+        return res
+          .writeHead(200, { 'content-type': TYPES['.json'], 'cache-control': 'no-store' })
+          .end(JSON.stringify({ ready: listener.ready() }));
       const file = normalize(join(ROOT, path.endsWith('/') ? path + 'index.html' : path));
       if (!file.startsWith(ROOT + sep)) throw new Error('outside web/');
       const body = await readFile(file);
       res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(body);
     } catch {
-      res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
+      if (!res.headersSent) res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
     }
   });
+  server.on('upgrade', listener.live);
   return new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(port, host, () => resolve({ server, url: `http://localhost:${server.address().port}` }));
@@ -35,7 +43,14 @@ export function serve(port = 8000, host = '127.0.0.1') {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const env = fileURLToPath(new URL('../.env', import.meta.url));
+  if (existsSync(env)) process.loadEnvFile(env);
   // Set HOST=0.0.0.0 to open the game from a phone on the same Wi-Fi.
   const { url } = await serve(Number(process.env.PORT) || 8000, process.env.HOST || '127.0.0.1');
   console.log(`Raat Ke 2 Baje is running at ${url}`);
+  console.log(
+    process.env.SARVAM_API_KEY
+      ? 'Players can speak their excuses.'
+      : 'Players tap their excuses. To let them speak, put SARVAM_API_KEY in .env.',
+  );
 }

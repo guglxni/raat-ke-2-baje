@@ -69,6 +69,8 @@ Sarvam's speech to text returns words, times and speakers, but nothing about ton
 | More than 38% of the answer is pauses               | shaky   | +6        |
 | None of these                                       | steady  | -4        |
 
+Only an answer said aloud is judged. Tapping costs what it always did.
+
 It hears delivery, not feelings: it can't tell a happy voice from a scared one. `npm test` checks it on a recorded line in each language, with the whisper, shout and pauses made by code. The limits still need trying on real players and real phones.
 
 Speech emotion models were the other choice. None fitted:

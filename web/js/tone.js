@@ -74,9 +74,14 @@ export function describe(frames) {
     // speech is well above the room, and not far below the loudest part
     gate = Math.max(peak - 28, Math.min(floor + 9, peak - 9)),
     loud = withoutClicks(frames.map((f) => f.level > gate)),
-    first = loud.indexOf(true),
-    last = loud.lastIndexOf(true),
-    spoken = frames.filter((f, i) => loud[i]);
+    last = loud.lastIndexOf(true);
+  // After a long silence the player is trying again, so only the last try counts.
+  let first = last;
+  for (let i = last, quiet = 0; i >= 0 && quiet * HOP < 1.5; i--) {
+    quiet = loud[i] ? 0 : quiet + 1;
+    if (loud[i]) first = i;
+  }
+  const spoken = frames.filter((f, i) => loud[i] && i >= first);
   if (peak < -65 || peak - floor < 6 || spoken.length * HOP < 0.35) return null;
   let quiet = 0,
     paused = 0;

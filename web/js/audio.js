@@ -148,6 +148,12 @@ export function playVoice(sounds, near) {
     },
   };
 }
+// Turns the tune right down while the microphone is listening.
+export function quieten(on) {
+  if (!ctx) return;
+  music.gain.cancelScheduledValues(0);
+  music.gain.setTargetAtTime(on ? 0.03 : 0.5, ctx.currentTime, 0.1);
+}
 const ready =
   (f) =>
   (...a) => {
