@@ -12,10 +12,17 @@ let files = {},
 export async function loadVoice(lang) {
   hushVoice();
   files = {};
-  const mine = (await index)[lang] ?? {};
-  files = mine;
+  await fetchLines((await index)[lang] ?? {});
+}
+// Loads some lines of another language as well: the neighbours do not speak yours.
+export async function loadLines(lang, texts) {
+  const theirs = (await index)[lang] ?? {};
+  await fetchLines(Object.fromEntries(texts.filter((t) => theirs[t]).map((t) => [t, theirs[t]])));
+}
+async function fetchLines(lines) {
+  Object.assign(files, lines);
   await Promise.all(
-    Object.values(mine)
+    Object.values(lines)
       .filter((f) => !clips.has(f))
       .map(async (f) => {
         try {

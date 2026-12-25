@@ -166,5 +166,5 @@ export function createListener({
     };
   }
 
-  return { status, clip, live };
+  return { status, clip, live, players };
 }

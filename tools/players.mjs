@@ -7,6 +7,7 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 const TURN_MS = 15 * 60_000;
 const GRACE_MS = 3 * 60_000; // to finish the last game of the last turn
 const TURN_SECONDS = 360; // of sound. Sending clips instead of a live connection uses more, so there is slack
+const NOTES_EACH = 20; // a day
 const limit = (name) => Number(process.env[name] || Infinity);
 
 // Behind a proxy every player seems to have the proxy's address. The proxy adds the real one last.
@@ -75,6 +76,16 @@ export function createPlayers({ signedIn = null, now = Date.now } = {}) {
         until: now() + TURN_MS,
         seconds: TURN_SECONDS,
       };
+      save();
+      return true;
+    },
+    // Counts a note on the fridge that Sarvam is asked to read. False means that Mummy has to ask what it says.
+    note(p) {
+      const d = today();
+      d.notes ??= {};
+      const all = Object.values(d.notes).reduce((a, b) => a + b, 0);
+      if (all >= limit('NOTES_A_DAY') || (d.notes[p.id] ?? 0) >= NOTES_EACH) return false;
+      d.notes[p.id] = (d.notes[p.id] ?? 0) + 1;
       save();
       return true;
     },

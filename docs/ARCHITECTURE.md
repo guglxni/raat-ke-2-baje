@@ -7,6 +7,7 @@ The game is a static site. `web/index.html` loads `web/js/main.js`, which loads 
 | File          | Job                                                            | Knows about                        |
 | ------------- | -------------------------------------------------------------- | ---------------------------------- |
 | `main.js`     | Turns, suspicion, input, every word on screen                  | The world API, `audio` and `voice` |
+| `levels.js`   | The neighbours and the note on the fridge                      | What `main.js` hands it            |
 | `kitchen.js`  | Room, light, camera, picture quality, movement round furniture | Characters, `fx`, textures         |
 | `kid.js`      | The kid: hop, moods, eyes, blanket                             | `util`                             |
 | `mummy.js`    | Her silhouette in the doorway                                  | `util`                             |
@@ -46,6 +47,17 @@ One question, in order:
 
 Each game has a run number. Every step checks that its run is still the current one, so an old game can never speak into a new one.
 
+## The later levels
+
+`levels.js` holds the neighbours and the note. `main.js` gives it the shared tools: bubbles, the match, the meter, walking to a ring and the endings. A new level is one more function there, a name in `levels.names` and a line in `begin()`.
+
+| Level      | Event                          | Change           |
+| ---------- | ------------------------------ | ---------------- |
+| Neighbours | Right language                 | 4 less           |
+| Neighbours | Wrong language, or no answer   | 32               |
+| The note   | What it says                   | Its `shak` value |
+| The note   | Not telling Mummy what it says | 70               |
+
 ## Suspicion
 
 A game starts at 12. The limit is 75 (`LIMIT` in `main.js`).
@@ -74,6 +86,8 @@ A game starts at 12. The limit is 75 (`LIMIT` in `main.js`).
 | `tone`                             | Mummy on how you said it: steady, whisper, shaky, shout |
 | `changed`, `silent`, `caught`      | Mummy when you switch story, say nothing, or go too far |
 | `end.lose`, `end.win`, `end.truth` | Title and one line for each ending                      |
+
+The later levels add four keys: `langs` (what this language calls the other ten), `levels` (names and the button for the next one), `building` (the neighbours) and `chit` (the note).
 
 Scores sit beside the lines so that a pack is complete by itself, but they must match in every language.
 

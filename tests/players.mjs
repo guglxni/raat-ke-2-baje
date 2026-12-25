@@ -79,15 +79,19 @@ Object.assign(process.env, {
   SMTP_USER: 'game@example.com',
   SMTP_PASSWORD: 'test',
   CODES_A_DAY: '12',
+  NOTES_A_DAY: '3',
 });
 
+const READ = { choice: 'cat', probabilities: { cat: 0.9 } };
 let clock = Date.now();
 clock += 24 * 3_600_000 - (clock % (24 * 3_600_000)); // midnight, so the day does not end in the middle
 const minutes = (n) => (clock += n * 60_000);
 const start = async () => {
   const signIn = await createSignIn();
   const players = createPlayers({ signedIn: signIn.signedIn, now: () => clock });
-  return serve(0, '127.0.0.1', createListener({ upstream: standUrl, players }), signIn);
+  const read = async () => ({ ok: true, json: async () => ({ answers: { story: READ } }) });
+  const note = { key: 'test', call: read };
+  return serve(0, '127.0.0.1', createListener({ upstream: standUrl, players }), signIn, note);
 };
 let { server, url } = await start();
 const stop = () => {
@@ -136,6 +140,11 @@ function person(ip) {
     ask: (email, lang = 'en') => post('email-otp/send-verification-otp', { email, lang }),
     enter: (email, otp) => post('sign-in/email-otp', { email, otp }),
     leave: () => post('sign-out', {}),
+    note: async () => {
+      const body = JSON.stringify({ image: 'data:image/jpeg;base64,AAAA', lang: 'hi' });
+      const r = await go('/api/note', { method: 'POST', body });
+      return r.ok ? (await r.json()).story : r.status;
+    },
     post,
   };
 }
@@ -156,6 +165,7 @@ try {
   const asha = person('1.1.1.1');
   assert.deepEqual(await asha.status(), { ready: false, signIn: true });
   assert.equal(await asha.speak(), 401, 'nobody speaks without signing in');
+  assert.equal(await asha.note(), 401, 'and nobody has a note read');
   assert.equal(await asha.ask('not an email'), 400);
   assert.equal(await asha.ask('Asha@example.com', 'hi'), 200);
   assert.equal(mails.length, 1);
@@ -212,6 +222,8 @@ try {
   assert.equal(await asha.speak(), 429, 'the turns are over');
   for (let i = 0; i < 15; i++) assert.equal(await loud.speak(24), 200);
   assert.equal((await loud.status()).turns, 1, 'one turn holds six minutes of sound');
+  for (const p of [asha, loud, asha]) assert.equal(await p.note(), 'cat', 'notes need no turn');
+  assert.equal(await loud.note(), null, 'the notes for today are used up');
   console.log('ok   speaking turns');
 
   // ---------- after a restart ----------

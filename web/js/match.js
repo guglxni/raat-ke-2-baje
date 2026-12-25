@@ -55,9 +55,10 @@ function align(words, heard, weight) {
 export function match(excuses, text) {
   const heard = split(text).slice(-40),
     lists = excuses.map((e) => e.split(' ').map((w) => clean(w))),
+    single = lists.every((l) => l.length === 1), // names of languages: nothing is shared, only similar
     scores = lists.map((words) => {
       // "Mummy" is in every excuse, so hearing it says little. "Cat" is in one. Tiny words like "was" say little too.
-      const shared = words.map((w) => lists.filter((l) => l.some((o) => alike(w, o))).length),
+      const shared = words.map((w) => (single ? 1 : lists.filter((l) => l.some((o) => alike(w, o))).length)),
         weight = words.map((w, i) => Math.min(5, w.length) / (shared[i] || 1) ** 2),
         { sum, said } = align(words, heard, weight),
         telling = said.some((i) => shared[i] === 1);

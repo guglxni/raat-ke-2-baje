@@ -32,7 +32,14 @@ import { createKid } from './kid.js';
 import { createMummy } from './mummy.js';
 import { createCat } from './cat.js';
 
-export const STATIONS = [V(-1.55, 0, -1.6), V(-1.75, 0, -0.5), V(0.05, 0, -1.6)];
+// dabba, matka, stove, window, fridge
+export const STATIONS = [
+  V(-1.55, 0, -1.6),
+  V(-1.75, 0, -0.5),
+  V(0.05, 0, -1.6),
+  V(0.95, 0, -1.6),
+  V(1.55, 0, -1.7),
+];
 const START = V(1.75, 0, 1.95),
   WIN = { x0: 0.25, x1: 1.65, y0: 1.35, y1: 2.45, z: -3 };
 const BLOCKS = [
@@ -631,7 +638,10 @@ export async function createScene(canvas) {
   const clock = new THREE.Timer(),
     tmp = V(0, 0, 0),
     doorEye = V(-3, 1.4, 1.25);
+  let side = 0, // which way round the furniture he is going, kept so he can't dither behind it
+    clear = 0; // seconds since he last touched any
   function walk(dt) {
+    if ((clear += dt) > 0.4) side = 0;
     // straight there, sliding round the furniture
     if (!S.target) {
       if (S.face) kid.S.faceTo = -0.15;
@@ -653,7 +663,8 @@ export async function createScene(canvas) {
         o = Math.hypot(ox, oz) || 0.01,
         need = r + 0.24;
       if (o >= need) continue;
-      const s = Math.sign(ox * dz - oz * dx) || 1;
+      const s = (side ||= Math.sign(ox * dz - oz * dx) || 1);
+      clear = 0;
       pos.x = bx + (ox / o) * need + (oz / o) * s * st * 0.7;
       pos.z = bz + (oz / o) * need - (ox / o) * s * st * 0.7;
       if (Math.hypot(S.target.x - bx, S.target.z - bz) < need) {
@@ -914,5 +925,8 @@ export async function createScene(canvas) {
     headPoint: () => V(pos.x, 1.3, pos.z),
     kidFocus: () => V(pos.x, 0.8, pos.z),
     doorFocus: V(-2.7, 1.2, 1.1),
+    windowPoint: V(0.95, 2.2, -3),
+    windowFocus: V(0.95, 1.7, -2.6),
+    fridgeFocus: V(2.1, 1.2, -2.4),
   };
 }

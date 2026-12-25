@@ -1,0 +1,199 @@
+import { TONE_SHAK } from './tone.js';
+
+// The levels after Mummy's three questions. Each one works from files alone: anything that needs a server
+// has a scripted fallback. `game` is the set of tools that main.js shares: bubbles, meter, timer, endings.
+export function createLevels(game) {
+  const { world, packs, sfx, $, wait } = game;
+  const toneOf = (pick) => TONE_SHAK[pick?.tone] ?? 0; // only an answer said aloud has a tone
+  const shuffle = (list) => {
+    const keyed = list.map((v) => [Math.random(), v]).sort(([a], [b]) => a - b);
+    return keyed.map(([, v]) => v);
+  };
+  // clues.json spells a neighbour's words in the player's script. tools/clues.mjs makes it with Sarvam.
+  const clues = fetch('clues.json')
+    .then((r) => (r.ok ? r.json() : {}))
+    .catch(() => ({}));
+
+  // ---------- 2: the neighbours ----------
+  const WRONG = 32; // two mistakes are enough to wake Mummy
+  function building() {
+    const others = shuffle(Object.keys(packs).filter((l) => l !== game.lang)),
+      aunties = others.slice(0, 3);
+    for (const l of aunties) {
+      const p = packs[l];
+      game.loadLines(l, [...p.rounds.map((r) => r.ask), p.building.sleep, p.building.what]);
+    }
+    game.walkTo(3, 'window', game.L.building.goal, () => neighbours(aunties));
+    game.steps(['talk', 'talk', 'talk'], 0);
+  }
+  async function neighbours(aunties) {
+    const me = game.run,
+      gone = () => me !== game.run,
+      { L, lang } = game,
+      spelled = (await clues)[lang] ?? {};
+    game.talking();
+    world.cook();
+    sfx.whistle();
+    await wait(900);
+    for (const [i, l] of aunties.entries()) {
+      if (gone()) return;
+      const her = packs[l],
+        ask = her.rounds[i].ask;
+      api.her = l;
+      game.steps(['talk', 'talk', 'talk'], i);
+      world.kid.startle();
+      world.focus(world.windowFocus, 1.3);
+      // It gets harder: her own script, then her words in your script, then only her voice.
+      const clue = spelled[l]?.of === ask ? spelled[l].text : ask;
+      const voiced = game.speak([ask], 0.7) > 0 && !game.muted;
+      game.say('out', [ask, clue, voiced ? '…' : ask][i], i ? 'sharp' : '');
+      await wait(900); // you may answer before she finishes
+      if (gone()) return;
+      const wrong = shuffle(Object.keys(packs).filter((o) => o !== l && o !== lang)).slice(0, 2);
+      const pick = await game.askExcuse(
+        [l, ...wrong].map((o) => ({ story: o, icon: 'talk', say: L.langs[o] })),
+        L.building.answer,
+      );
+      if (gone()) return;
+      game.hushVoice();
+      const right = pick?.story === l,
+        answer = right ? her.building.sleep : her.building.what;
+      if (pick) {
+        world.kid.S.mood = 'talk';
+        world.focus(world.kidFocus(), 1.4);
+        game.say('me', packs[pick.story].building.hush, '', L.building.hush);
+        await wait(2400);
+        if (gone()) return;
+        world.kid.S.mood = 'scared';
+      }
+      world.focus(world.windowFocus, 1.3);
+      game.setShak(game.shak + (right ? -4 : WRONG) + toneOf(pick), true);
+      if (!right) sfx.sting();
+      const meaning = `${L.langs[l]}: ${right ? L.building.sleep : L.building.what}`;
+      game.note(right ? 'talk' : 'quiet', `${L.langs[l]}: ${ask}`, L.rounds[i].ask);
+      game.say('out', answer, right ? '' : 'sharp', meaning);
+      await game.heard(answer + meaning, [answer], 0.7);
+      if (gone()) return;
+      game.hush();
+      game.setClock(game.minute + 3);
+      if (game.shak >= game.LIMIT) return game.lose(gone, L.building.end.lose);
+    }
+    world.kid.S.mood = 'calm';
+    return game.win(false, gone, L.building.end.win);
+  }
+
+  // ---------- 3: the note on the fridge ----------
+  const paper = $('paper'),
+    pen = paper.getContext('2d');
+  let ink = 0,
+    last = null;
+  function clean() {
+    ink = 0;
+    pen.fillStyle = '#fff2d8';
+    pen.fillRect(0, 0, paper.width, paper.height);
+    pen.fillStyle = '#c9d8d4';
+    for (let y = 72; y < paper.height; y += 72) pen.fillRect(0, y, paper.width, 2);
+  }
+  const at = (e) => {
+    const r = paper.getBoundingClientRect();
+    return [((e.clientX - r.left) / r.width) * paper.width, ((e.clientY - r.top) / r.height) * paper.height];
+  };
+  paper.addEventListener('pointerdown', (e) => {
+    paper.setPointerCapture(e.pointerId);
+    last = at(e);
+  });
+  paper.addEventListener('pointermove', (e) => {
+    if (!last) return;
+    const now = at(e);
+    Object.assign(pen, { strokeStyle: '#1b2f7a', lineWidth: 6, lineCap: 'round' });
+    pen.beginPath();
+    pen.moveTo(...last);
+    pen.lineTo(...now);
+    pen.stroke();
+    ink += Math.hypot(now[0] - last[0], now[1] - last[1]);
+    last = now;
+  });
+  for (const end of ['pointerup', 'pointercancel']) paper.addEventListener(end, () => (last = null));
+
+  // Our own server asks Sarvam what the note says. Null means nobody could read it, for any reason.
+  async function read(image, lang) {
+    try {
+      const r = await fetch('api/note', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ image, lang }),
+        signal: AbortSignal.timeout(7000),
+      });
+      return r.ok ? ((await r.json()).story ?? null) : null;
+    } catch {
+      return null;
+    }
+  }
+  function chit() {
+    game.walkTo(4, 'chit', game.L.chit.goal, writeNote);
+    game.steps(['chit'], 0);
+  }
+  async function writeNote() {
+    const me = game.run,
+      gone = () => me !== game.run,
+      { L, lang } = game,
+      C = L.chit;
+    game.talking();
+    world.focus(world.fridgeFocus, 1.2);
+    clean();
+    $('chitPrompt').textContent = C.prompt;
+    $('wipe').textContent = C.clear;
+    $('stick').textContent = C.done;
+    $('wipe').onclick = clean;
+    $('chit').hidden = false;
+    await new Promise((done) => {
+      $('stick').onclick = () => {
+        if (ink > 150) return done();
+        paper.animate([{ rotate: '-1.5deg' }, { rotate: '1.5deg' }, { rotate: '0deg' }], 180); // still blank
+      };
+    });
+    $('chit').hidden = true;
+    sfx.tap();
+    const image = paper.toDataURL('image/jpeg', 0.85);
+    $('picture').src = image;
+    const answer = read(image, lang);
+    world.S.face = true;
+    world.focus(world.doorFocus, 1.3);
+    world.S.want = 0.5;
+    for (let i = 0; i < 4; i++) {
+      sfx.step(0.45 + i * 0.18);
+      world.S.near = 0.4 + i * 0.2;
+      await wait(340);
+    }
+    if (gone()) return;
+    await game.mummySays([C.reading], '', 0.8);
+    const story = await answer;
+    if (gone()) return;
+    let note = C.notes.find((n) => n.story === story);
+    if (!note) {
+      game.mummySays([C.unclear], 'sharp', 0.9);
+      await wait(900);
+      note = await game.askExcuse(C.notes);
+      if (gone()) return;
+      game.hushVoice();
+      if (note) {
+        game.say('me', note.say);
+        await wait(1700);
+        if (gone()) return;
+      }
+    }
+    // Saying nothing leaves the blame where it was: on you.
+    const reply = note ? note.reply : L.silent;
+    game.setShak(game.shak + (note ? note.shak + toneOf(note) : 70), true);
+    game.note(note ? note.story : 'quiet', note ? note.say : '…', reply);
+    await game.mummySays([reply], game.shak >= game.LIMIT ? 'shout' : '', 1);
+    if (gone()) return;
+    game.setClock(game.minute + 7);
+    game.hush();
+    if (game.shak >= game.LIMIT) return game.lose(gone, C.end.lose);
+    const truth = note.story === 'truth';
+    return game.win(truth, gone, truth ? C.end.truth : C.end.win);
+  }
+  const api = { building, chit, her: null };
+  return api;
+}

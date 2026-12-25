@@ -27,7 +27,7 @@ When a native speaker has read the whole file and is happy with it, set `"review
 ## Add a language
 
 1. Copy `web/lang/hi.json` to a new code, such as `as.json`, and translate it.
-2. Add the code to `LANGS` in `web/js/main.js`.
+2. Add the code to `LANGS` in `web/js/main.js`, and the language's name to `langs` in every pack.
 3. If the script is new, add a font to `web/vendor/fonts` and an `@font-face` rule with its `unicode-range` to `web/style.css`. Check that the font's licence allows it, and list it in `THIRD_PARTY_NOTICES.md`.
 4. Run `npm run check`, then `npm test -- --all`.
 
