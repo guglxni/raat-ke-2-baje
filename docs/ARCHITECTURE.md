@@ -16,6 +16,9 @@ The game is a static site. `web/index.html` loads `web/js/main.js`, which loads 
 | `textures.js` | Surfaces painted on a canvas                                   | `util`                             |
 | `audio.js`    | All sound                                                      | Nothing else                       |
 | `voice.js`    | Finds and plays Mummy's recorded lines                         | `audio`                            |
+| `mic.js`      | The microphone: raw mono sound for whoever subscribes          | Nothing else                       |
+| `listen.js`   | The player's voice into words, through our server              | `mic`                              |
+| `match.js`    | Which excuse those words are, and which words were said        | Nothing else                       |
 | `util.js`     | Materials, mesh helpers, a damped spring                       | three.js                           |
 
 `main.js` never touches three.js objects directly. It calls the object that `createScene()` returns: `moveTo`, `mark`, `dropDabba`, `dropGlass`, `cook`, `serve`, `lightsOn`, `focus`, `shake`, `screen` and `reset`. A different renderer could replace `kitchen.js` by offering the same calls.
@@ -37,7 +40,7 @@ One question, in order:
 
 1. The thing falls (or the cooker whistles), and the kid jumps.
 2. Mummy asks. Three excuses appear in random order and an 8 second match starts burning.
-3. The player picks, or the match burns out.
+3. The player picks, or the match burns out. If they chose to speak, the match is lit when Mummy stops talking, and burns for 10 seconds.
 4. Four footsteps. This pause is deliberate: it is the joke's timing, and later it hides the network call.
 5. Suspicion changes and Mummy replies. If the line is recorded, the game waits for her to finish it.
 

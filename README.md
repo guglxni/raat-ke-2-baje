@@ -44,7 +44,7 @@ So the game is about excuses. Mummy remembers what you told her. Change your sto
 
 1. **Walk.** Tap the floor, or use the arrow keys or WASD. A glowing ring marks the next thing to fetch.
 2. **Something falls.** It always does.
-3. **Answer Mummy** before the matchstick burns out. Tap an excuse, or press 1, 2 or 3.
+3. **Answer Mummy** before the matchstick burns out. Tap an excuse, press 1, 2 or 3, or [say it aloud](#speak-your-excuses).
 4. **Watch her face.** Asleep, awake, angry. At 75 suspicion the light comes on.
 
 | What you do                           | What it costs                   |
@@ -119,9 +119,15 @@ The game picks a level for your device and steps down by itself if frames are sl
 | `/?q=1` | Glow and grain, no contact shadows. The default on phones |
 | `/?q=0` | Plain rendering, for old devices                          |
 
+### Speak your excuses
+
+Copy `.env.example` to `.env`, put your Sarvam key in it, and run `npm start`. The menu then has a switch, "Say your excuses aloud". Turn it on, allow the microphone, and when Mummy has finished asking, say one of the three excuses. The one you are saying lights up word by word, then becomes your answer. Tapping still works.
+
+The key stays in the local server, `tools/serve.mjs`. On a plain static host such as GitHub Pages there is no server to hold it, so the switch is hidden and players tap. Browsers allow the microphone only on `localhost` or over `https`, so a phone on your Wi-Fi can play but not speak.
+
 ### Check your Sarvam key
 
-The game never needs a key. Only recording Mummy's voice does. To confirm that yours works:
+Tapping through the game never needs a key. Speaking to it and recording Mummy's voice do. To confirm that yours works:
 
 ```bash
 cp .env.example .env          # then paste your key into .env
@@ -146,16 +152,17 @@ npm run voice -- hi              # record Hindi; with no language, all 11
 
 ## What works today
 
-| Part                                                    | State                           |
-| ------------------------------------------------------- | ------------------------------- |
-| 3D kitchen, characters, falling things, sound           | Working                         |
-| Three questions, suspicion, story memory, three endings | Working                         |
-| 11 languages                                            | Working, drafts                 |
-| One Sarvam chat call from Python                        | Written, not yet run with a key |
-| Mummy's voice (Sarvam text to speech)                   | Working in all 11 languages     |
-| Speaking your own excuse (Sarvam speech to text)        | Planned                         |
-| Mummy replying to what you really said (Sarvam chat)    | Planned                         |
-| Sharing the recording of your worst excuse              | Planned                         |
+| Part                                                    | State                              |
+| ------------------------------------------------------- | ---------------------------------- |
+| 3D kitchen, characters, falling things, sound           | Working                            |
+| Three questions, suspicion, story memory, three endings | Working                            |
+| 11 languages                                            | Working, drafts                    |
+| One Sarvam chat call from Python                        | Written, not yet run with a key    |
+| Mummy's voice (Sarvam text to speech)                   | Working in all 11 languages        |
+| Saying one of the three excuses (Sarvam speech to text) | Working with `npm start` and a key |
+| Making up your own excuse                               | Planned                            |
+| Mummy replying to what you really said (Sarvam chat)    | Planned                            |
+| Sharing the recording of your worst excuse              | Planned                            |
 
 Mummy's lines are scripted for now, and she speaks the ones that have been recorded. [docs/SARVAM.md](docs/SARVAM.md) explains how each Sarvam product fits, and what the game does when one is slow or down.
 
@@ -190,13 +197,13 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the turn loop, the languag
 npm install                      # test tools only; the game itself needs none
 npx playwright install chromium
 npm run check                    # language packs, files, syntax, leaked keys, formatting
-npm test                         # Mummy's voice with stand-in tones, then three full games
+npm test                         # both voices with stand-ins, then three full games
 npm test -- --all                # plays every language on a 360 px phone screen
 ```
 
 The playthrough opens a real browser, walks the kid to each spot, answers Mummy, and fails if the ending is wrong, a word is cut off or anything reaches the error console. GitHub Actions runs both on every push.
 
-Not covered: real phones, frame rate, and how it sounds.
+Not covered: real people speaking, real phones, frame rate, and how it sounds.
 
 ## Repository layout
 
@@ -209,7 +216,7 @@ Not covered: real phones, frame rate, and how it sounds.
 | `web/voice/`      | Mummy's recorded lines, and the index that finds them             |
 | `web/vendor/`     | Third-party libraries and fonts, with licences                    |
 | `models/`         | Sculta source for every prop. `npm run models` exports them       |
-| `tools/`          | Local server, checks, model export and voice recorder             |
+| `tools/`          | Server, speech relay, checks, model export and voice recorder     |
 | `tests/`          | Browser playthroughs                                              |
 | `docs/`           | Architecture, Sarvam plan and translation guide                   |
 | `hello_sarvam.py` | One Sarvam chat call                                              |

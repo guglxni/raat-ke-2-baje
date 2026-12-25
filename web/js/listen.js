@@ -25,7 +25,7 @@ export function listen(lang, onText) {
   let stopped = false,
     socket = null,
     sending = false, // live: the connection is up
-    waiting = false, // words for the last sentence are still on their way
+    waiting = 0, // finished sentences whose words are still on their way
     talking = false,
     quiet = 0,
     floor = 0.01,
@@ -60,7 +60,7 @@ export function listen(lang, onText) {
       }
       if (m.event === 'transcript.partial') onText(m.text ?? '', false);
       if (m.event === 'transcript.final') {
-        waiting = false;
+        waiting = 0;
         onText(m.text ?? '', true);
       }
       if (m.event === 'error' && m.is_fatal) useClips();
@@ -72,11 +72,11 @@ export function listen(lang, onText) {
   } else sending = null;
 
   async function ask(last) {
-    const mine = sentence;
+    const mine = sentence,
+      body = wav(sound);
     asking = true;
     askedAt = performance.now();
     let text = '';
-    const body = wav(sound);
     for (let attempt = 0; attempt < (last ? 2 : 1); attempt++) {
       try {
         const r = await fetch(`listen?lang=${lang}`, { method: 'POST', body });
@@ -88,17 +88,12 @@ export function listen(lang, onText) {
       if (last) await new Promise((r) => setTimeout(r, 500));
     }
     asking = false;
-    if (stopped || mine !== sentence) return;
-    if (last) {
-      sentence++;
-      waiting = false;
-      drop();
-    }
+    if (last) waiting--;
+    if (stopped || (!last && mine !== sentence)) return; // half a sentence is no use once all of it is out
     if (last || text) onText(text, last);
   }
 
   const off = onAudio((chunk, rate) => {
-    if (waiting && sending === null) return; // the sentence is over, and its words are coming
     let power = 0;
     for (const v of chunk) power += v * v;
     const loud = Math.sqrt(power / chunk.length);
@@ -109,8 +104,10 @@ export function listen(lang, onText) {
     const small = shrink(chunk, rate);
     if (sending) {
       socket.send(small);
-      if (voice) talking = waiting = true;
-      else if (quiet > PAUSE_MS) talking = false;
+      if (voice) {
+        talking = true;
+        waiting = 1;
+      } else if (quiet > PAUSE_MS) talking = false;
       return;
     }
     sound.push(small);
@@ -120,14 +117,15 @@ export function listen(lang, onText) {
     if (sending !== null || !talking) return;
     if (quiet > PAUSE_MS || size > LONGEST) {
       talking = false;
-      waiting = true;
-      sentence++; // an earlier clip may still be out: its words are old now
+      waiting++;
       ask(true);
+      sentence++;
+      drop();
     } else if (!asking && performance.now() - askedAt > EVERY_MS && size > LEAD + 0.25 * RATE) ask(false);
   });
 
   return {
-    busy: () => talking || waiting,
+    busy: () => talking || waiting > 0,
     stop() {
       stopped = true;
       off();
