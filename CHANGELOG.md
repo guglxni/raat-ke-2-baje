@@ -4,8 +4,9 @@
 
 ### Added
 
-- Mummy can speak. `npm run voice` records her lines with Sarvam text to speech, and the game plays them, muffled until she comes closer. All 209 lines are recorded, in all 11 languages.
+- You can say your excuse aloud. The one you are saying lights up word by word, then becomes your answer. It needs `npm start` with a Sarvam key; without one, the game is tapped as before.
 - Mummy hears how you say it. Whispering, stumbling and shouting raise her suspicion, and a steady voice lowers it.
+- Mummy can speak. `npm run voice` records her lines with Sarvam text to speech, and the game plays them, muffled until she comes closer. All 209 lines are recorded, in all 11 languages.
 
 ## 0.2.0, 25 December 2026
 

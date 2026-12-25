@@ -239,6 +239,8 @@ function askExcuse(list) {
     let ear = null,
       toneHeard = null,
       latest = null,
+      likely = null, // the last good guess in this sentence
+      before = '', // sentences already finished: some excuses have two, with a breath between
       over = false;
     const finish = (e) => {
         if (over) return;
@@ -306,16 +308,22 @@ function askExcuse(list) {
     };
     const hear = (text, ended) => {
       if (over) return;
-      const hit = match(
+      let hit = match(
         order.map((e) => e.say),
-        text,
+        `${before} ${text}`,
       );
+      if (hit?.sure) likely = hit;
+      if (ended) {
+        hit ??= likely; // the last word can spoil a good start
+        likely = null;
+        before = hit ? `${before} ${text}` : '';
+      }
       show(hit);
       $('heard').textContent = text;
       $('heard').hidden = !text;
       if (hit?.sure && (ended || hit.part > 0.9)) return accept(hit);
-      if (ended && text) $('answerLabel').textContent = L.ui.unheard;
-      else if (!ended) $('answerLabel').textContent = L.ui.listen;
+      if (ended && text && !hit) $('answerLabel').textContent = L.ui.unheard;
+      else if (text) $('answerLabel').textContent = L.ui.listen;
     };
     const light = (ms) => {
       const burn = { duration: ms, fill: 'forwards' };
@@ -325,7 +333,7 @@ function askExcuse(list) {
     };
     const burnt = (last) => {
       if (ear?.busy() && performance.now() < last) return timers.push(setTimeout(burnt, 100, last));
-      if (latest?.sure) return accept(latest);
+      if (latest?.part > 0.3) return accept(latest); // out of time, so a clear start will do
       finish(null);
     };
     if (!speaking) return light(ANSWER_MS);
