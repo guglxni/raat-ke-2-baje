@@ -1,34 +1,34 @@
-// Speaking turns, and signing in with a code sent by email to get more of them. Only a server like ours has
-// these. On a plain static host nothing of this shows. Tapping never needs a turn.
+// Signing in with a code sent by email, and how many speaking turns are left. Only a server that is set up for it
+// asks for this. On a plain static host nothing of this shows, and the game starts straight away.
 import { canListen } from './listen.js';
 
 const $ = (id) => document.getElementById(id);
 
-// words() gives the texts in the player's language. onSpeak(yes) says whether they can speak right now.
-export function createAccount(words, onSpeak) {
+// words() gives the texts in the player's language. onChange(speak, play) says what the player can do now.
+export function createAccount(words, onChange) {
   let me = {},
-    step = '', // '', 'email' or 'code'
+    step = 'email', // or 'code'
     note = '',
     email = '',
     busy = false;
 
   function draw() {
     const w = words();
-    const offer = me.signIn && !me.email;
-    $('turns').textContent = me.over ? w.over : me.turns ? `${w.turns}: ${me.turns}` : '';
-    $('signIn').textContent = me.email ? w.out : w.more;
-    $('signIn').hidden = !(me.email || (offer && !step));
-    $('codeForm').hidden = !(offer && step);
+    const ask = me.signIn && !me.email;
+    $('turns').textContent = ask ? w.first : me.over ? w.over : me.turns ? `${w.turns}: ${me.turns}` : '';
+    $('accountLink').textContent = me.email ? w.out : w.email; // back, to correct a mistyped address
+    $('accountLink').hidden = !(me.email || (ask && step === 'code'));
+    $('codeForm').hidden = !ask;
     $('codeInput').placeholder = step === 'code' ? w.code : w.email;
     $('codeInput').setAttribute('aria-label', step === 'code' ? w.code : w.email);
     $('codeSend').textContent = step === 'code' ? w.enter : w.send;
     $('codeSend').disabled = busy;
-    $('codeNote').textContent = step && offer ? w[note || (step === 'code' ? 'sent' : 'note')] : '';
-    $('account').hidden = !(me.over || me.turns || offer || me.email);
+    $('codeNote').textContent = ask ? w[note || (step === 'code' ? 'sent' : 'note')] : '';
+    $('account').hidden = !(ask || me.over || me.turns || me.email);
   }
   async function refresh() {
     me = (await canListen()) ?? {};
-    onSpeak(me.ready === true);
+    onChange(me.ready === true, !me.signIn || Boolean(me.email));
     draw();
   }
   async function post(path, body) {
@@ -57,10 +57,10 @@ export function createAccount(words, onSpeak) {
     input.autocomplete = next === 'code' ? 'one-time-code' : 'email';
     input.maxLength = next === 'code' ? 6 : 254;
     draw();
-    if (next) input.focus();
+    if (next === 'code') input.focus();
   }
 
-  $('signIn').onclick = async () => {
+  $('accountLink').onclick = async () => {
     if (!me.email) return ask('email');
     await post('sign-out', {});
     refresh();
@@ -81,7 +81,7 @@ export function createAccount(words, onSpeak) {
     }
     const status = await post('sign-in/email-otp', { email, otp: value });
     if (status === 200) {
-      ask('');
+      ask('email');
       return refresh();
     }
     // A used-up or old code needs a new one, so start again from the email.
@@ -89,5 +89,6 @@ export function createAccount(words, onSpeak) {
     note = status === 429 || !status ? 'busy' : 'wrong';
     draw();
   };
+  ask('email');
   return { draw, refresh };
 }

@@ -54,6 +54,7 @@ export function createListener({
     seen.set(who, count);
     if (count > perMinute) return { status: 429 };
     const player = await players.who(req);
+    if (!player) return { status: 401 };
     return players.enter(player) ? { code, player } : { status: 429 };
   }
 
@@ -154,8 +155,9 @@ export function createListener({
   // What the page needs to know about the player: can they speak now, and how many turns are left.
   async function status(req) {
     const player = await players.who(req);
+    if (!player) return { ready: false };
     const left = players.left(player);
-    const over = Boolean(key()) && (left <= 0 || players.dayOver(player));
+    const over = Boolean(key()) && (left <= 0 || players.dayOver());
     return {
       ready: Boolean(key()) && !over,
       ...(over && { over }),
@@ -164,5 +166,5 @@ export function createListener({
     };
   }
 
-  return { status, clip, live, players };
+  return { status, clip, live };
 }

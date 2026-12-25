@@ -25,15 +25,6 @@ export function serve(port = 8000, host = '127.0.0.1', listener = createListener
     try {
       const url = new URL(req.url, 'http://localhost');
       const path = decodeURIComponent(url.pathname);
-      // The judges' link. The answer drops the pass from the address, so it is not shared by accident.
-      if (path === '/' && url.searchParams.has('pass'))
-        return res
-          .writeHead(303, {
-            location: '/',
-            'set-cookie': listener.players.pass(url.searchParams.get('pass')),
-            'cache-control': 'no-store',
-          })
-          .end();
       if (path.startsWith('/api/auth/') && signIn) return await signIn.handle(req, res);
       if (path === '/listen') return await listener.clip(req, res);
       if (path === '/speech.json')
@@ -41,7 +32,6 @@ export function serve(port = 8000, host = '127.0.0.1', listener = createListener
           .writeHead(200, {
             'content-type': TYPES['.json'],
             'cache-control': 'no-store',
-            'set-cookie': listener.players.greet(req),
           })
           .end(JSON.stringify({ ...(await listener.status(req)), ...(signIn && { signIn: true }) }));
       const file = normalize(join(ROOT, path.endsWith('/') ? path + 'index.html' : path));
@@ -63,8 +53,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const env = fileURLToPath(new URL('../.env', import.meta.url));
   if (existsSync(env)) process.loadEnvFile(env);
   // Set HOST=0.0.0.0 to open the game from a phone on the same Wi-Fi.
-  // The game matters more than signing in, so it starts without it when something is wrong.
-  const signIn = await createSignIn().catch((e) => console.warn('No signing in:', e.message));
+  const signIn = await createSignIn();
   const listener = createListener({ players: createPlayers({ signedIn: signIn?.signedIn }) });
   const { url } = await serve(
     Number(process.env.PORT) || 8000,

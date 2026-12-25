@@ -18,8 +18,8 @@ az webapp create -g rg-raat-ke-2-baje -p asp-raat-ke-2-baje -n raat-ke-2-baje --
 az webapp config set -g rg-raat-ke-2-baje -n raat-ke-2-baje --web-sockets-enabled true --startup-file "node tools/serve.mjs"
 az webapp config appsettings set -g rg-raat-ke-2-baje -n raat-ke-2-baje --settings \
   HOST=0.0.0.0 BEHIND_PROXY=1 LISTEN_MINUTES_A_DAY=200 SCM_DO_BUILD_DURING_DEPLOYMENT=false \
-  TURNS_A_DAY=2 TURNS_SIGNED_IN=6 TURNS_PER_ADDRESS=40 STATE_FILE=/home/today.json \
-  JUDGE_PASS="$(openssl rand -hex 12)"
+  TURNS_A_DAY=4 STATE_FILE=/home/today.json PLAYERS_FILE=/home/players.db \
+  BETTER_AUTH_URL=https://raat-ke-2-baje.azurewebsites.net BETTER_AUTH_SECRET="$(openssl rand -base64 32)"
 npm run deploy
 ```
 
@@ -31,41 +31,31 @@ F1 is free, with 60 minutes of processor time a day and 5 live connections at on
 az appservice plan update -g rg-raat-ke-2-baje -n asp-raat-ke-2-baje --sku B1
 ```
 
-## The link for judges
-
-Open `https://raat-ke-2-baje.azurewebsites.net/?pass=` with the value of `JUDGE_PASS` at the end. The browser remembers it for 30 days. Judges then need no turns and no account. Read the value in the Azure portal, share it only with them, and change it to end it.
-
 ## Signing in by email
 
-Signing in is optional and only gives more speaking turns. [Better Auth](https://better-auth.com) (MIT) makes and checks the codes, and Azure Communication Services sends them. There is no database: the session is an encrypted cookie.
+Once a mailbox is set, everybody signs in with a 6-digit code before they play. [Better Auth](https://better-auth.com) (MIT) makes and checks the codes, and [Nodemailer](https://nodemailer.com) (MIT-0) sends them. Until then the game opens without signing in.
 
-It is off until it is set up. Each mail costs a small amount (Azure listed $0.00025 in September 2026), and an address that Azure provides can send only 10 mails an hour. A domain of your own raises that to 100.
+Any mailbox with SMTP works. A Gmail account is free and commonly allows about 500 mails a day, so use one made for the game, because players see its address:
+
+1. Turn on [2-Step Verification](https://myaccount.google.com/security) for that account.
+2. Make an [app password](https://myaccount.google.com/apppasswords).
+3. In the Azure portal, under Settings, Environment variables, add `SMTP_USER` (the Gmail address) and `SMTP_PASSWORD` (the app password), then press Apply. Never put the password in a file or a chat.
+
+## The list of players
+
+Registered emails are in a SQLite file, `/home/players.db`. `/home` lasts through restarts and new versions. SQLite cannot lock files there, so the server works on a local copy and replaces the file after each sign-in. Run one instance only, which is all that F1 allows. To read it:
 
 ```bash
-G=rg-raat-ke-2-baje; APP=raat-ke-2-baje
-az extension add -n communication
-az provider register -n Microsoft.Communication --wait
-az communication email create -g $G -n raat-mail --location global --data-location India
-az communication email domain create -g $G --email-service-name raat-mail -n AzureManagedDomain \
-  --location global --domain-management AzureManaged
-DOMAIN=$(az communication email domain show -g $G --email-service-name raat-mail -n AzureManagedDomain --query id -o tsv)
-az communication create -g $G -n raat-talk --location global --data-location India --linked-domains "$DOMAIN"
-TALK=$(az communication show -g $G -n raat-talk --query id -o tsv)
-ME=$(az webapp identity assign -g $G -n $APP --query principalId -o tsv)
-az role assignment create --assignee-object-id "$ME" --assignee-principal-type ServicePrincipal \
-  --role "Communication and Email Service Owner" --scope "$TALK"
-az webapp config appsettings set -g $G -n $APP --output none --settings \
-  BETTER_AUTH_SECRET="$(openssl rand -base64 32)" BETTER_AUTH_URL=https://$APP.azurewebsites.net \
-  EMAIL_ENDPOINT="https://$(az communication show --ids "$TALK" --query hostName -o tsv)" \
-  EMAIL_FROM="DoNotReply@$(az communication email domain show --ids "$DOMAIN" --query mailFromSenderDomain -o tsv)"
+TOKEN=$(az account get-access-token --query accessToken -o tsv)
+curl -sf -H "Authorization: Bearer $TOKEN" https://raat-ke-2-baje.scm.azurewebsites.net/api/vfs/players.db -o players.db
+sqlite3 players.db 'SELECT email, createdAt FROM user'
 ```
 
-These commands have not been run yet. Codes by text message are not included: Azure's list of countries for text messages does not have India, and Indian operators ask senders to register first.
+Git ignores `*.db`. These are people's addresses, so delete your copy when you are done.
 
 ## What limits the Sarvam bill
 
 - `LISTEN_MINUTES_A_DAY` covers all players together. When it is used up, players tap instead, until midnight UTC. `STATE_FILE` keeps the count through a restart. On App Service, `/home` is the folder that lasts.
-- A player gets `TURNS_A_DAY` speaking turns, or `TURNS_SIGNED_IN` after signing in. A turn is 15 minutes with up to 6 minutes of sound, which is a few games. Without a turn they tap. All players without an account behind one address share `TURNS_PER_ADDRESS`, so a whole class on one Wi-Fi can play.
-- With `JUDGE_PASS` set, the last fifth of the day is kept for people who have the pass.
+- Every player gets `TURNS_A_DAY` speaking turns. A turn is 15 minutes with up to 6 minutes of sound, which is a few games. After that they tap.
 - One address can make 150 requests a minute, and one answer can be 25 seconds.
 - Other websites are turned away. A program can pretend to be our page, so the daily limit is the one that counts.

@@ -50,6 +50,7 @@ let L = packs.hi,
   said = [],
   remarked = new Set(), // tones Mummy has already commented on in this game
   run = 0,
+  canPlay = false, // signed in, or on a server that does not ask for it
   canSpeak = false, // a server that can listen is behind this page
   speaking = false; // the player chose to say the excuses aloud
 world.hooks.hop = sfx.hop;
@@ -493,7 +494,7 @@ async function win(truth, gone) {
   card(truth ? 'truth' : 'win', ...(truth ? L.end.truth : L.end.win), L.ui.again);
 }
 async function begin() {
-  if (state === 'opening') return;
+  if (state === 'opening' || !canPlay) return;
   const from = state;
   state = 'opening';
   run++;
@@ -558,7 +559,9 @@ $('speak').onclick = async () => {
 };
 const account = createAccount(
   () => L.account,
-  (yes) => {
+  (yes, play) => {
+    canPlay = play;
+    $('go').hidden = !play;
     canSpeak = yes;
     $('speak').hidden = !yes;
     if (yes || !speaking) return;

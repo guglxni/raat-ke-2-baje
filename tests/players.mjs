@@ -1,11 +1,13 @@
-// Checks speaking turns, the judges' pass and signing in with a code, with stand-ins for Sarvam and Azure's mail.
+// Checks signing in with a code, the list of players and speaking turns, with stand-ins for Sarvam and the mailbox.
 //   npm run test:players
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
+import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 import { chromium } from 'playwright';
 import { createListener } from '../tools/listen.mjs';
 import { createPlayers } from '../tools/players.mjs';
@@ -15,50 +17,83 @@ import { createSignIn } from '../tools/signin.mjs';
 const dir = mkdtempSync(join(tmpdir(), 'players-'));
 const mails = [];
 let mailWorks = true;
-const stand = createServer(async (req, res) => {
-  let body = '';
-  for await (const part of req) body += part;
-  const json = (status, o) =>
-    res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(o));
-  if (req.url.startsWith('/identity')) {
-    assert.equal(req.headers['x-identity-header'], 'me');
-    return json(200, { access_token: 'token' });
-  }
-  if (req.url.startsWith('/emails:send')) {
-    assert.equal(req.headers.authorization, 'Bearer token');
-    if (!mailWorks) return json(429, {});
-    mails.push(JSON.parse(body));
-    return json(202, {});
-  }
-  json(200, { transcript: 'hello' });
+// Just enough of a mail server to take one mail at a time from each connection.
+const post = net.createServer((socket) => {
+  let text = '',
+    to = '',
+    inMail = false;
+  const say = (line) => socket.write(`${line}\r\n`);
+  say('220 ready');
+  socket.on('error', () => {});
+  socket.on('data', (d) => {
+    text += d;
+    for (;;) {
+      const end = inMail ? '\r\n.\r\n' : '\r\n';
+      const at = text.indexOf(end);
+      if (at < 0) return;
+      const line = text.slice(0, at);
+      text = text.slice(at + end.length);
+      if (inMail) {
+        const [top, body] = [
+          line.slice(0, line.indexOf('\r\n\r\n')),
+          line.slice(line.indexOf('\r\n\r\n') + 4),
+        ];
+        const coded = /encoding: base64/i.test(top)
+          ? Buffer.from(body, 'base64')
+          : Buffer.from(
+              body
+                .replace(/=\r\n/g, '')
+                .replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))),
+              'latin1',
+            );
+        mails.push({ to, text: coded.toString('utf8') });
+        inMail = false;
+        say('250 taken');
+      } else if (/^EHLO/i.test(line)) socket.write('250-hello\r\n250 AUTH PLAIN\r\n');
+      else if (/^AUTH/i.test(line)) say('235 fine');
+      else if (/^RCPT/i.test(line)) {
+        to = line.match(/<(.*)>/)[1];
+        say(mailWorks ? '250 fine' : '550 no');
+      } else if (/^DATA/i.test(line)) {
+        inMail = true;
+        say('354 go on');
+      } else say('250 fine');
+    }
+  });
 });
-await new Promise((r) => stand.listen(0, '127.0.0.1', r));
+const stand = createServer((req, res) => {
+  req.resume().on('end', () => res.end('{"transcript":"hello"}'));
+});
+await Promise.all([post, stand].map((s) => new Promise((r) => s.listen(0, '127.0.0.1', r))));
 const standUrl = `http://127.0.0.1:${stand.address().port}`;
-const pass = randomBytes(12).toString('hex');
 Object.assign(process.env, {
   SARVAM_API_KEY: 'test',
   BEHIND_PROXY: '1',
-  TURNS_A_DAY: '1',
-  TURNS_SIGNED_IN: '3',
-  TURNS_PER_ADDRESS: '3',
-  LISTEN_MINUTES_A_DAY: '10',
+  TURNS_A_DAY: '2',
+  LISTEN_MINUTES_A_DAY: '14',
   STATE_FILE: join(dir, 'today.json'),
-  JUDGE_PASS: pass,
+  PLAYERS_FILE: join(dir, 'players.db'),
   BETTER_AUTH_SECRET: randomBytes(32).toString('base64'),
-  EMAIL_ENDPOINT: standUrl,
-  EMAIL_FROM: 'game@example.com',
-  IDENTITY_ENDPOINT: `${standUrl}/identity`,
-  IDENTITY_HEADER: 'me',
-  CODES_AN_HOUR: '8',
+  SMTP_HOST: '127.0.0.1',
+  SMTP_PORT: String(post.address().port),
+  SMTP_USER: 'game@example.com',
+  SMTP_PASSWORD: 'test',
+  CODES_A_DAY: '12',
 });
 
-let clock = Date.UTC(2026, 11, 26, 10);
+let clock = Date.now();
+clock += 24 * 3_600_000 - (clock % (24 * 3_600_000)); // midnight, so the day does not end in the middle
 const minutes = (n) => (clock += n * 60_000);
-const start = async (signIn) => {
-  const players = createPlayers({ signedIn: signIn?.signedIn, now: () => clock });
+const start = async () => {
+  const signIn = await createSignIn();
+  const players = createPlayers({ signedIn: signIn.signedIn, now: () => clock });
   return serve(0, '127.0.0.1', createListener({ upstream: standUrl, players }), signIn);
 };
-let { server, url } = await start(await createSignIn());
+let { server, url } = await start();
+const stop = () => {
+  server.closeAllConnections();
+  server.close();
+};
 
 // A browser of its own: it keeps cookies and has an address.
 function person(ip) {
@@ -104,49 +139,34 @@ function person(ip) {
     post,
   };
 }
-const codeIn = (mail) => mail.content.plainText.match(/\d{6}/)[0];
+const codeIn = (mail) => mail.text.match(/\d{6}/)[0];
 const other = (code) => String((Number(code) + 1) % 1_000_000).padStart(6, '0');
+const listed = () => {
+  const db = new DatabaseSync(process.env.PLAYERS_FILE, { readOnly: true });
+  const emails = db
+    .prepare('SELECT email FROM user ORDER BY email')
+    .all()
+    .map((r) => r.email);
+  db.close();
+  return emails;
+};
 
 try {
-  // ---------- turns ----------
-  const guest = person('1.1.1.1');
-  assert.deepEqual(await guest.status(), { ready: true, turns: 1, signIn: true });
-  assert.equal(await guest.speak(), 200);
-  minutes(14);
-  assert.equal(await guest.speak(), 200, 'the same turn');
-  assert.equal((await guest.status()).turns, 1);
-  minutes(2);
-  assert.deepEqual(await guest.status(), { ready: false, over: true, turns: 0, signIn: true });
-  assert.equal(await guest.speak(), 200, 'the last game can be finished');
-  minutes(3);
-  assert.equal(await guest.speak(), 429, 'the turn is over');
-  const loud = person('1.1.1.2');
-  await loud.status();
-  for (let i = 0; i < 15; i++) assert.equal(await loud.speak(24), 200);
-  assert.equal(await loud.speak(), 429, 'one turn holds six minutes of sound');
-  for (const n of [2, 3]) {
-    const friend = person('1.1.1.1');
-    await friend.status();
-    assert.equal(await friend.speak(), 200, `player ${n} on the same Wi-Fi`);
-  }
-  const fourth = person('1.1.1.1');
-  await fourth.status();
-  assert.equal(await fourth.speak(), 429, 'new cookies from one address run out too');
-  console.log('ok   speaking turns');
-
   // ---------- signing in ----------
-  assert.equal(await guest.ask('not an email'), 400);
-  assert.equal(await guest.ask('Asha@example.com', 'hi'), 200);
+  const asha = person('1.1.1.1');
+  assert.deepEqual(await asha.status(), { ready: false, signIn: true });
+  assert.equal(await asha.speak(), 401, 'nobody speaks without signing in');
+  assert.equal(await asha.ask('not an email'), 400);
+  assert.equal(await asha.ask('Asha@example.com', 'hi'), 200);
   assert.equal(mails.length, 1);
-  assert.equal(mails[0].recipients.to[0].address, 'asha@example.com');
-  assert.match(mails[0].content.plainText, /10 मिनट/, 'in the language of the game');
+  assert.equal(mails[0].to, 'asha@example.com');
+  assert.match(mails[0].text, /10 मिनट/, 'in the language of the game');
+  assert.deepEqual(listed(), [], 'asking for a code does not register anybody');
   const code = codeIn(mails[0]);
-  assert.notEqual(await guest.enter('asha@example.com', other(code)), 200);
-  assert.equal(await guest.enter('asha@example.com', code), 200);
-  const signed = await guest.status();
-  assert.equal(signed.email, 'asha@example.com');
-  assert.equal(signed.turns, 3);
-  assert.equal(await guest.speak(), 200);
+  assert.notEqual(await asha.enter('asha@example.com', other(code)), 200);
+  assert.equal(await asha.enter('asha@example.com', code), 200);
+  assert.deepEqual(listed(), ['asha@example.com'], 'registered');
+  assert.deepEqual(await asha.status(), { ready: true, turns: 2, email: 'asha@example.com', signIn: true });
   assert.notEqual(await person('1.1.1.3').enter('asha@example.com', code), 200, 'a code works once');
 
   const thief = person('4.4.4.4');
@@ -154,8 +174,7 @@ try {
   const his = codeIn(mails.at(-1));
   for (let i = 0; i < 3; i++) assert.notEqual(await thief.enter('ravi@example.com', other(his)), 200);
   assert.notEqual(await thief.enter('ravi@example.com', his), 200, 'three wrong guesses end a code');
-  assert.equal(await thief.ask('ravi@example.com'), 200);
-  assert.equal(await thief.ask('ravi@example.com'), 200);
+  for (let i = 0; i < 4; i++) assert.equal(await thief.ask('ravi@example.com'), 200);
   assert.equal(await thief.ask('ravi@example.com'), 429, 'nobody gets a pile of mails');
   assert.equal(await thief.post('sign-up/email', { email: 'a@b.co' }), 404, 'nothing else is open');
   const foreign = await thief.go('/api/auth/email-otp/send-verification-otp', {
@@ -167,45 +186,65 @@ try {
   mailWorks = false;
   assert.equal(await person('5.5.5.5').ask('lost@example.com'), 502, 'a mail that failed is not called sent');
   mailWorks = true;
-  for (const n of [1, 2, 3]) assert.equal(await person(`6.6.6.${n}`).ask(`p${n}@example.com`), 200);
-  assert.equal(await person('6.6.6.9').ask('p9@example.com'), 429, 'the mail limit for the hour');
+  const loud = person('1.1.1.1'); // on the same Wi-Fi as Asha
+  await loud.ask('loud@example.com');
+  assert.equal(await loud.enter('loud@example.com', codeIn(mails.at(-1))), 200);
   console.log('ok   signing in');
+
+  // ---------- turns ----------
+  assert.equal(await asha.speak(), 200);
+  minutes(14);
+  assert.equal(await asha.speak(), 200, 'the same turn');
+  assert.equal((await asha.status()).turns, 2);
+  minutes(2);
+  assert.equal((await asha.status()).turns, 1);
+  assert.equal(await asha.speak(), 200);
+  minutes(16);
+  assert.deepEqual(await asha.status(), {
+    ready: false,
+    over: true,
+    turns: 0,
+    email: 'asha@example.com',
+    signIn: true,
+  });
+  assert.equal(await asha.speak(), 200, 'the last game can be finished');
+  minutes(3);
+  assert.equal(await asha.speak(), 429, 'the turns are over');
+  for (let i = 0; i < 15; i++) assert.equal(await loud.speak(24), 200);
+  assert.equal((await loud.status()).turns, 1, 'one turn holds six minutes of sound');
+  console.log('ok   speaking turns');
 
   // ---------- after a restart ----------
   await new Promise((r) => setTimeout(r, 2300)); // the count is saved after two seconds
-  const file = readFileSync(process.env.STATE_FILE, 'utf8');
-  assert.doesNotMatch(file, /example\.com|1\.1\.1\.1/, 'no emails or addresses on disk');
-  server.closeAllConnections();
-  server.close();
-  ({ server, url } = await start(await createSignIn()));
-  assert.equal((await guest.status()).email, 'asha@example.com', 'still signed in');
-  assert.equal((await guest.status()).turns, 3, 'the running turn is remembered');
-  assert.equal(await loud.speak(), 429, 'and so are used ones');
-  await guest.leave();
-  assert.equal((await guest.status()).email, undefined);
-
-  // ---------- judges ----------
-  const wrong = person('7.7.7.7');
-  assert.equal((await wrong.go('/?pass=nope')).status, 303);
-  assert.equal(wrong.jar.pass, undefined);
-  const judge = person('1.1.1.1');
-  const door = await judge.go(`/?pass=${pass}`);
-  assert.equal(door.headers.get('location'), '/', 'the pass leaves the address bar');
-  assert.deepEqual(await judge.status(), { ready: true, signIn: true });
-  for (let i = 0; i < 6; i++) assert.equal(await judge.speak(24), 200);
-  const late = person('8.8.8.8');
-  assert.equal(await late.speak(), 429, 'the last part of the day is kept for judges');
-  assert.equal(await judge.speak(), 200);
+  assert.doesNotMatch(readFileSync(process.env.STATE_FILE, 'utf8'), /example\.com|1\.1\.1\.1/);
+  assert.ok(!existsSync(`${process.env.PLAYERS_FILE}.new`));
+  stop();
+  ({ server, url } = await start());
+  assert.equal((await asha.status()).email, 'asha@example.com', 'still signed in');
+  assert.equal(await asha.speak(), 429, 'used turns are remembered');
+  assert.equal(await loud.speak(24), 200);
+  await asha.ask('asha@example.com');
+  const again = person('9.9.9.9');
+  assert.equal(await again.enter('asha@example.com', codeIn(mails.at(-1))), 200, 'the same player elsewhere');
+  assert.equal((await again.status()).turns, 0, 'with the same turns');
+  assert.deepEqual(listed(), ['asha@example.com', 'loud@example.com'], 'listed once');
+  const old = { ...asha.jar };
+  await asha.leave();
+  assert.equal((await asha.status()).email, undefined);
+  Object.assign(asha.jar, old);
+  assert.equal((await asha.status()).email, undefined, 'an old cookie is no use after signing out');
+  for (let i = 0; i < 14; i++) await loud.speak(24);
+  minutes(20);
+  assert.equal(await loud.speak(24), 429, 'two turns, and no more');
   minutes(24 * 60);
-  assert.equal((await late.status()).turns, 1, 'a new day');
-  console.log('ok   judges and restarts');
+  assert.equal((await loud.status()).turns, 2, 'a new day');
+  console.log('ok   restarts');
 
   // ---------- on the page ----------
-  server.closeAllConnections();
-  server.close();
+  stop();
   delete process.env.BEHIND_PROXY; // the browser has no proxy, and no https here
-  process.env.TURNS_A_DAY = '2';
-  ({ server, url } = await start(await createSignIn()));
+  process.env.CODES_A_DAY = '450';
+  ({ server, url } = await start());
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_PATH || undefined,
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
@@ -220,8 +259,9 @@ try {
         await page.click(`[data-l=${lang}]`);
         const L = JSON.parse(readFileSync(new URL(`../web/lang/${lang}.json`, import.meta.url)));
         const text = (id) => page.textContent(`#${id}`);
-        await page.waitForSelector('#signIn:not([hidden])');
-        assert.equal(await text('turns'), `${L.account.turns}: 2`);
+        await page.waitForSelector('#codeForm:not([hidden])');
+        assert.equal(await text('turns'), L.account.first);
+        assert.ok(!(await page.isVisible('#go')), 'no game before signing in');
         const shot = async (name) => {
           const over = await page.evaluate(() => {
             const c = document.querySelector('#card');
@@ -231,13 +271,15 @@ try {
           if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/${lang}-${name}.png` });
         };
         await shot('menu');
-        await page.click('#signIn');
+        await page.fill('#codeInput', `wrong-${lang}@example.com`);
+        await page.click('#codeSend');
+        await page.click('#accountLink'); // the address was mistyped, so go back
+        await page.waitForSelector('#codeInput[type=email]');
         await page.fill('#codeInput', `${lang}@example.com`);
-        await shot('email');
         await page.click('#codeSend');
         await page.waitForSelector('#codeInput[inputmode=numeric]');
         assert.equal(await text('codeNote'), L.account.sent);
-        const mail = mails.find((m) => m.recipients.to[0].address === `${lang}@example.com`);
+        const mail = mails.find((m) => m.to === `${lang}@example.com`);
         const right = codeIn(mail);
         await page.fill('#codeInput', other(right));
         await page.click('#codeSend');
@@ -248,10 +290,12 @@ try {
         await shot('wrong');
         await page.fill('#codeInput', right);
         await page.click('#codeSend');
-        await page.waitForFunction((w) => document.querySelector('#turns').textContent.endsWith(w), ': 3');
-        assert.equal(await text('signIn'), L.account.out);
+        await page.waitForFunction((w) => document.querySelector('#turns').textContent.endsWith(w), ': 2');
+        assert.equal(await text('accountLink'), L.account.out);
         await shot('signed-in');
         assert.ok(await page.isVisible('#speak'));
+        await page.click('#go');
+        await page.waitForFunction(() => window.game.state === 'walk', null, { timeout: 60_000 });
         assert.deepEqual(errors, []);
         await page.close();
       }),
@@ -261,8 +305,8 @@ try {
   }
   console.log('ok   signing in on a small phone, in three languages');
 } finally {
-  server.closeAllConnections();
-  server.close();
+  stop();
   stand.close();
+  post.close();
   rmSync(dir, { recursive: true, force: true });
 }

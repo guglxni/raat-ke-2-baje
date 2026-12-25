@@ -11,7 +11,7 @@
   "account": {
     "turns": "Speaking turns left today",
     "over": "No speaking left today. You can still tap.",
-    "more": "Sign in for more turns",
+    "first": "Sign in with your email to play",
     "email": "Your email",
     "send": "Send code",
     "code": "6-digit code",
@@ -20,7 +20,7 @@
     "wrong": "Wrong or old code. Try again.",
     "busy": "Can't send now. Try again later.",
     "out": "Sign out",
-    "note": "Only used to send your code.",
+    "note": "We keep your email for your account.",
     "mail": "Enter this code in the game. It works for 10 minutes. If you did not ask for it, ignore this mail."
   },
   "goals": ["Grab the noodle dabba", "Get water from the matka", "Light the stove"],

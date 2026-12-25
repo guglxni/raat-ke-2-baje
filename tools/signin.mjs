@@ -1,47 +1,57 @@
-// Optional sign-in with a code sent by email. Better Auth makes and checks the codes and the session, and Azure
-// Communication Services sends the mail. There is no database: the session lives in an encrypted cookie, so the
-// server keeps no list of players. See docs/HOSTING.md.
+// Signing in with a code sent by email. Once it is set up, everybody signs in before they play. Better Auth makes
+// and checks the codes and sessions, a mailbox sends the mail, and SQLite keeps the players. See docs/HOSTING.md.
+import { copyFileSync, existsSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
+import { createTransport } from 'nodemailer';
 import { address } from './players.mjs';
 
 const MINUTES = 10; // that a code works. The mail says so too, in web/lang
 const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 const PATHS = ['/email-otp/send-verification-otp', '/sign-in/email-otp', '/sign-out'];
 
 export const canSignIn = () =>
-  Boolean(process.env.EMAIL_ENDPOINT && process.env.EMAIL_FROM && process.env.BETTER_AUTH_SECRET);
+  Boolean(process.env.SMTP_USER && process.env.SMTP_PASSWORD && process.env.BETTER_AUTH_SECRET);
 
-// App Service gives the app an identity, so there is no mail password to keep.
-async function send(to, subject, plainText) {
-  const { IDENTITY_ENDPOINT, IDENTITY_HEADER, EMAIL_ENDPOINT, EMAIL_FROM } = process.env;
-  const signal = AbortSignal.timeout(10_000);
-  const asked = await fetch(
-    `${IDENTITY_ENDPOINT}?resource=https://communication.azure.com&api-version=2019-08-01`,
-    { headers: { 'x-identity-header': IDENTITY_HEADER }, signal },
-  );
-  if (!asked.ok) throw new Error(`no identity, ${asked.status}`);
-  const r = await fetch(new URL('/emails:send?api-version=2023-03-31', EMAIL_ENDPOINT), {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${(await asked.json()).access_token}`,
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({
-      senderAddress: EMAIL_FROM,
-      recipients: { to: [{ address: to }] },
-      content: { subject, plainText },
-    }),
-    signal,
-  });
-  if (!r.ok) throw new Error(`the mail service said ${r.status}`);
+// App Service only keeps /home, which is a network drive where SQLite cannot lock its file. So we work on a
+// local copy, and put a whole new copy on the drive after each change that has to last.
+async function openPlayers() {
+  const { DatabaseSync } = await import('node:sqlite'); // needs Node 22.13
+  const kept = process.env.PLAYERS_FILE;
+  if (!kept) throw new Error('Set PLAYERS_FILE to the file that keeps the registered emails.');
+  const dir = mkdtempSync(join(tmpdir(), 'raat-'));
+  const file = join(dir, 'players.db');
+  if (existsSync(kept)) copyFileSync(kept, file);
+  const db = new DatabaseSync(file);
+  const save = () => {
+    const copy = join(dir, 'copy.db');
+    rmSync(copy, { force: true });
+    db.prepare('VACUUM INTO ?').run(copy);
+    copyFileSync(copy, `${kept}.new`);
+    renameSync(`${kept}.new`, kept);
+  };
+  return { db, save };
 }
 
 export async function createSignIn() {
   if (!canSignIn()) return null;
-  const [{ betterAuth }, { emailOTP }] = await Promise.all([
+  const [{ betterAuth }, { emailOTP }, { getMigrations }] = await Promise.all([
     import('better-auth'),
     import('better-auth/plugins'),
+    import('better-auth/db/migration'),
   ]);
+  const { db, save } = await openPlayers();
+  const mailbox = createTransport({
+    host: process.env.SMTP_HOST || 'smtp.gmail.com',
+    port: Number(process.env.SMTP_PORT || 465),
+    secure: (process.env.SMTP_PORT || '465') === '465',
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD.replaceAll(' ', '') }, // Google shows spaces
+    requireTLS: process.env.SMTP_HOST !== '127.0.0.1', // the tests have no certificate
+    connectionTimeout: 10_000,
+    socketTimeout: 15_000,
+  });
   const problems = new Set(); // emails whose code did not go out. Better Auth only logs that
   const packs = new Map();
   const words = (lang) => {
@@ -54,9 +64,13 @@ export async function createSignIn() {
     baseURL: process.env.BETTER_AUTH_URL || 'http://localhost:8000',
     secret: process.env.BETTER_AUTH_SECRET,
     trustedOrigins: (request) => [request?.headers.get('origin')].filter(Boolean), // handle() has checked it
-    session: { expiresIn: 30 * 86_400 },
-    advanced: { useSecureCookies: Boolean(process.env.BEHIND_PROXY) },
-    rateLimit: { enabled: false }, // the counts below also cover the mail service's own limit
+    database: db,
+    session: { expiresIn: 30 * 86_400, disableSessionRefresh: true },
+    advanced: {
+      useSecureCookies: Boolean(process.env.BEHIND_PROXY),
+      ipAddress: { disableIpTracking: true },
+    },
+    rateLimit: { enabled: false }, // the counts below also cover the mailbox's own limit
     telemetry: { enabled: false },
     logger: { disabled: true }, // its messages can hold emails
     plugins: [
@@ -67,15 +81,23 @@ export async function createSignIn() {
         async sendVerificationOTP({ email, otp }, ctx) {
           try {
             const L = words(ctx?.request?.headers.get('x-lang') ?? 'en');
-            await send(email, `${otp} · ${L.ui.title}`, `${otp}\n\n${L.account.mail}`);
+            await mailbox.sendMail({
+              from: { name: L.ui.title, address: process.env.SMTP_USER },
+              to: { name: '', address: email },
+              subject: `${otp} · ${L.ui.title}`,
+              text: `${otp}\n\n${L.account.mail}`,
+            });
           } catch (e) {
-            console.warn('A code was not sent:', e.message);
+            console.warn('A code was not sent:', e.code, e.responseCode ?? ''); // the message can hold the email
             problems.add(email);
           }
         },
       }),
     ],
   });
+
+  await (await getMigrations(auth.options)).runMigrations(); // makes the tables the first time
+  save();
 
   const seen = new Map(); // what was counted, and when
   const tooMany = (name, most, ms) => {
@@ -85,7 +107,7 @@ export async function createSignIn() {
   };
   const count = (name) => seen.get(name).push(Date.now());
   setInterval(() => {
-    for (const [name, times] of seen) if (!(times.at(-1) > Date.now() - HOUR)) seen.delete(name);
+    for (const [name, times] of seen) if (!(times.at(-1) > Date.now() - DAY)) seen.delete(name);
   }, HOUR).unref();
 
   async function handle(req, res) {
@@ -116,17 +138,17 @@ export async function createSignIn() {
     if (path === PATHS[0]) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(400);
       const counts = [
-        ['mails', Number(process.env.CODES_AN_HOUR || 10)],
-        [`mail to ${email}`, 3],
-        [`mail from ${address(req)}`, 5],
+        ['mails', Number(process.env.CODES_A_DAY || 450), DAY],
+        [`mail to ${email}`, 5, HOUR],
+        [`mail from ${address(req)}`, 60, HOUR], // a whole class can be on one Wi-Fi
       ];
-      if (counts.map(([name, most]) => tooMany(name, most, HOUR)).some(Boolean)) return reply(429);
+      if (counts.map((c) => tooMany(...c)).some(Boolean)) return reply(429);
       counts.forEach(([name]) => count(name));
       Object.assign(body, { email, type: 'sign-in' });
     }
     if (path === PATHS[1]) {
       const name = `guess from ${address(req)}`;
-      if (tooMany(name, 20, HOUR)) return reply(429);
+      if (tooMany(name, 200, HOUR)) return reply(429);
       count(name);
       Object.assign(body, { email, otp: String(asked.otp ?? '') });
     }
@@ -143,6 +165,12 @@ export async function createSignIn() {
       }),
     );
     if (problems.delete(email)) return reply(502);
+    if (answer.ok && path !== PATHS[0])
+      try {
+        save();
+      } catch (e) {
+        console.error('The players were not saved:', e.message);
+      }
     const set = answer.headers.getSetCookie();
     if (set.length) res.setHeader('set-cookie', set);
     reply(answer.status);

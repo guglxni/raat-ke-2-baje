@@ -812,7 +812,7 @@ svg .thick {
 #codeNote:empty {
   display: none;
 }
-#signIn {
+#accountLink {
   min-height: 44px;
   background: none;
   color: var(--bulb);
