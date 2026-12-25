@@ -775,6 +775,10 @@ svg .thick {
   font-size: 17px;
   line-height: 1.2;
 }
+#speak svg {
+  width: 24px; /* Safari makes an icon without a size as wide as the button */
+  height: 24px;
+}
 #speak i {
   height: 26px;
   border-radius: 13px;
