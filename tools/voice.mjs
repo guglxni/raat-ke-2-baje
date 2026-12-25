@@ -3,7 +3,7 @@
 //   npm run voice -- --list            what is missing, without calling Sarvam
 //   npm run voice -- hi ta             record what is missing in Hindi and Tamil (no names: all 11)
 //   npm run voice -- hi --force        record Hindi again, after changing the speaker
-//   npm run voice -- hi --try=a,b,c    one test line per speaker, saved in test-results/voices
+//   npm run voice -- hi --try=a,b,c    a question, a reply and a shout per speaker, saved in test-results/voices
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,7 +59,7 @@ export async function record(langs, speak, { force = false, dir = VOICE, log = c
 
 const setting = (name, lang) => process.env[`${name}_${lang.toUpperCase()}`] || process.env[name];
 async function sarvam({ text, pace, lang, code, speaker = setting('SARVAM_TTS_SPEAKER', lang) }) {
-  const model = process.env.SARVAM_TTS_MODEL;
+  const model = setting('SARVAM_TTS_MODEL', lang);
   const body = {
     text,
     language_code: code,
@@ -124,9 +124,12 @@ async function main(args) {
     const pack = readPack(lang);
     const out = join(ROOT, 'test-results/voices');
     mkdirSync(out, { recursive: true });
+    const sample = mummyLines(pack).filter((l) => ['1-ask', '1-cat', 'caught'].includes(l.id));
     for (const speaker of speakers) {
       const file = join(out, `${lang}-${speaker.replace(/[^\w-]/g, '_')}.mp3`);
-      writeFileSync(file, await sarvam({ ...mummyLines(pack)[0], lang, code: pack.code, speaker }));
+      const parts = [];
+      for (const line of sample) parts.push(await sarvam({ ...line, lang, code: pack.code, speaker }));
+      writeFileSync(file, Buffer.concat(parts)); // MP3 files can simply be joined
       console.log(`  ${file}`);
     }
     return;

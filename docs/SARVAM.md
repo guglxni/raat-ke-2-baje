@@ -1,6 +1,6 @@
 # How Sarvam fits
 
-**Status, 25 December 2026: Mummy's voice is built, but no lines are recorded yet.** `npm run voice` records her scripted lines and the game plays them. It has been tested with stand-in tones, not yet with a real key. Everything else on this page is the plan, and it will be corrected as each part lands. `hello_sarvam.py` is one chat call for checking a key.
+**Status, 25 December 2026: Mummy speaks Hindi.** `npm run voice` records her scripted lines and the game plays them. The other ten languages are not recorded yet, so she uses speech bubbles there. Everything else on this page is the plan, and it will be corrected as each part lands. `hello_sarvam.py` is one chat call for checking a key.
 
 ## The idea
 
@@ -39,8 +39,8 @@ sequenceDiagram
 Her scripted lines never change during a game, so they are recorded once and shipped as files. That means no waiting, no cost per player and no key on a server. Live replies will need the server in the diagram above.
 
 1. Put `SARVAM_API_KEY` in `.env`.
-2. Pick a speaker from [Sarvam's voice list](https://docs.sarvam.ai/api/models/bulbul). Compare a few with `npm run voice -- hi --try=name1,name2`, which saves one line from each in `test-results/voices`.
-3. Set `SARVAM_TTS_SPEAKER`. One language can have its own, such as `SARVAM_TTS_SPEAKER_TA`. Set `SARVAM_TTS_MODEL` too if the speaker does not belong to Sarvam's default model.
+2. Pick a speaker from [Sarvam's voice list](https://docs.sarvam.ai/api/models/bulbul). Compare a few with `npm run voice -- hi --try=name1,name2`, which saves a question, a reply and a shout from each in `test-results/voices`.
+3. Set `SARVAM_TTS_SPEAKER`. One language can have its own, such as `SARVAM_TTS_SPEAKER_TA`. Set `SARVAM_TTS_MODEL` too if the speaker does not belong to Sarvam's default model. It takes a language code in the same way.
 4. Run `npm run voice`. It records 15 lines in each language, about 6,100 characters in all, and skips what is already done.
 
 `web/voice/index.json` maps the exact words to a file. If somebody edits a line, the old recording no longer matches, so Mummy shows the bubble without saying the old words. `npm run check` lists those lines, and `npm run voice` records them again. After changing the speaker, add `--force`.
