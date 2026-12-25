@@ -8,10 +8,10 @@
 
 ### Added
 
-- A level where three neighbours wake up. Recognise each one's language to hush her.
+- A level where three neighbours wake up. Recognise each one's language to hush her. Her second line is spelled in your own script as a clue.
 - A level where you write Mummy a note with your finger. Sarvam can read it when the server has a key, and Mummy asks what it says when it can't.
 - A level picker on the title card.
-- Mummy can speak. `npm run voice` records her lines with Sarvam text to speech, and the game plays them, muffled until she comes closer. All 165 lines are recorded, in all 11 languages.
+- Mummy can speak. `npm run voice` records her lines with Sarvam text to speech, and the game plays them, muffled until she comes closer. All 242 lines, hers and the neighbours', are recorded in 11 languages.
 
 ## 0.2.0, 25 December 2026
 

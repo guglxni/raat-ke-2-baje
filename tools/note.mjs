@@ -2,12 +2,25 @@
 // The model only picks one of these stories. The game decides what each one costs.
 import { readPack } from './voice.mjs';
 
-const STORIES = {
-  truth: 'The writer admits they ate the noodles, says sorry, or says they were hungry',
-  water: 'The writer says they only drank water, or denies eating the noodles',
-  cat: 'The writer blames the cat, or somebody else, or there is a drawing of a cat',
-  unclear: 'Nothing readable, only scribbles, or it is about something else',
-};
+// It reads the southern scripts far better when it is shown how the words look, so every choice carries the
+// player's own lines from the language pack as examples.
+function stories(lang) {
+  const { chit, rounds } = readPack(lang);
+  const lines = [...chit.notes, ...rounds.flatMap((r) => r.excuses)];
+  const like = (story) =>
+    lines
+      .filter((l) => l.story === story)
+      .map((l) => `"${l.say}"`)
+      .join(' ');
+  return {
+    truth: `"I", "ate", "hungry" or "sorry", as in ${like('truth')}`,
+    water: `"water", as in ${like('water')}`,
+    cat: `"cat", as in ${like('cat')}`,
+    unclear: 'None of these, or only scribbles',
+  };
+}
+// Below this it often mistakes one story for another, and being misread is worse than being asked.
+const SURE = 0.55;
 const LANGUAGES = readPack('en').langs;
 
 export async function readNote({ image, lang }, { key = process.env.SARVAM_API_KEY, call = fetch } = {}) {
@@ -17,13 +30,13 @@ export async function readNote({ image, lang }, { key = process.env.SARVAM_API_K
     headers: { 'content-type': 'application/json', 'api-subscription-key': key },
     body: JSON.stringify({
       model: process.env.SARVAM_NOTE_MODEL || 'clef',
-      state: `Noodles went missing in the night. A child left this handwritten note for their mother. It is probably in ${LANGUAGES[lang]}, in its own script or in English letters, or in English.`,
+      state: `A child left this handwritten note for their mother. It is in ${LANGUAGES[lang]}, or in English. Look at the letters of each word.`,
       images: [image],
       questions: {
         story: {
           type: 'choice',
-          instructions: 'What does the handwritten note say about who ate the noodles?',
-          criteria: STORIES,
+          instructions: 'Which words are in the handwritten note?',
+          criteria: stories(lang),
         },
       },
     }),
@@ -31,7 +44,7 @@ export async function readNote({ image, lang }, { key = process.env.SARVAM_API_K
   });
   if (!res.ok) throw new Error(`Sarvam said ${res.status}`);
   const { choice, probabilities } = (await res.json()).answers.story;
-  return choice !== 'unclear' && probabilities[choice] >= 0.5 ? choice : null;
+  return choice !== 'unclear' && probabilities[choice] >= SURE ? choice : null;
 }
 
 // POST /api/note. Every answer is 200 with a story or null, because the game has a scripted way on.

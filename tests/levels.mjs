@@ -3,15 +3,45 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { makeClues } from '../tools/clues.mjs';
 import { readNote } from '../tools/note.mjs';
+import { respell } from '../tools/script.mjs';
 import { serve } from '../tools/serve.mjs';
 import { languages, readPack } from '../tools/voice.mjs';
 
 // ---------- the clue maker ----------
 let calls = 0;
-const spell = async (text, from, to) => (calls++, `${to}<${text}>`);
+const spell = async (text, from, to) => {
+  assert.ok(from === 'en-IN' || to === 'en-IN', 'Sarvam only goes to and from English');
+  calls++;
+  return `${to}<${text}>`;
+};
 const clues = await makeClues(spell);
 assert.equal(clues.hi.mr, undefined, 'one script needs no clue');
-assert.equal(clues.hi.ta.text, `hi-IN<en-IN<${readPack('ta').rounds[1].ask}>>`);
+assert.equal(clues.hi.en.text, `hi-IN<${readPack('en').rounds[1].ask}>`);
+assert.equal(clues.en.ta.text, `en-IN<${readPack('ta').rounds[1].ask}>`);
+assert.equal(respell('இந்த', 'ta', 'hi'), 'इंदा');
+assert.equal(respell('क्या', 'hi', 'pa'), 'ਕਿਆ');
+assert.equal(respell('रात', 'hi', 'kn'), 'ರಾತ್');
+// Every respelled clue uses the player's letters and nobody else's.
+const LETTERS = {
+  hi: 'Devanagari',
+  mr: 'Devanagari',
+  bn: 'Bengali',
+  pa: 'Gurmukhi',
+  gu: 'Gujarati',
+  od: 'Oriya',
+  ta: 'Tamil',
+  te: 'Telugu',
+  kn: 'Kannada',
+  ml: 'Malayalam',
+};
+for (const [you, name] of Object.entries(LETTERS))
+  for (const her of Object.keys(LETTERS))
+    if (clues[you][her])
+      assert.match(
+        clues[you][her].text,
+        new RegExp(`^(?:[\\p{Script=${name}} ?.,!]|\\p{M})+$`, 'u'),
+        `${her} for ${you}`,
+      );
 assert.ok(languages().every((l) => Object.keys(clues[l]).length >= 9));
 calls = 0;
 await makeClues(spell, clues);

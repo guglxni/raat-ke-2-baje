@@ -1,6 +1,6 @@
 # How Sarvam fits
 
-**Status, 25 December 2026: Mummy speaks all 11 languages.** `npm run voice` recorded her 165 scripted lines and the game plays them. Sarvam speech to text heard the right words in every recording. No native speaker has judged how she sounds yet. Everything else on this page is the plan, and it will be corrected as each part lands. `hello_sarvam.py` is one chat call for checking a key.
+**Status, 25 December 2026: Mummy speaks all 11 languages.** `npm run voice` recorded all 242 scripted lines, hers and the neighbours', and the game plays them. Sarvam speech to text heard the right words in every recording. No native speaker has judged how she sounds yet. Everything else on this page is the plan, and it will be corrected as each part lands. `hello_sarvam.py` is one chat call for checking a key.
 
 ## The idea
 
@@ -41,7 +41,7 @@ Her scripted lines never change during a game, so they are recorded once and shi
 1. Put `SARVAM_API_KEY` in `.env`.
 2. Pick a speaker from [Sarvam's voice list](https://docs.sarvam.ai/api/models/bulbul). Compare a few with `npm run voice -- hi --try=name1,name2`, which saves a question, a reply and a shout from each in `test-results/voices`.
 3. Set `SARVAM_TTS_SPEAKER`. One language can have its own, such as `SARVAM_TTS_SPEAKER_TA`. Set `SARVAM_TTS_MODEL` too if the speaker does not belong to Sarvam's default model. It takes a language code in the same way.
-4. Run `npm run voice`. It records 15 lines in each language, about 6,100 characters in all, and skips what is already done.
+4. Run `npm run voice`. It records 22 lines in each language, about 9,000 characters in all, and skips what is already done.
 
 `web/voice/index.json` maps the exact words to a file. If somebody edits a line, the old recording no longer matches, so Mummy shows the bubble without saying the old words. `npm run check` lists those lines, and `npm run voice` records them again. After changing the speaker, add `--force`.
 
@@ -58,23 +58,28 @@ These speakers made the recordings in the repository. Punjabi uses Sarvam's defa
 
 In the game, her voice is muffled while she is behind the door and clears as she gets closer. Answering cuts her question off. The mute button covers her too.
 
-The recorder also knows seven newer lines: two that the neighbours answer with, and five about the note on the fridge. They are not recorded yet, so they show as bubbles.
+The recorder also made seven newer lines in each language: two that the neighbours answer with, and five about the note on the fridge.
 
 ## The neighbours
 
-Three aunties call out in three languages, using the recordings above. For the second one, the bubble shows her words spelled in the player's own script, which is what [transliteration](https://docs.sarvam.ai/api-reference/text/transliterate-text) does.
+Three aunties call out in three languages, using the recordings above. For the second one, the bubble shows her words spelled in the player's own script. The words never change, so `npm run clues` makes all 108 once and saves `web/clues.json`.
 
-The words never change, so `npm run clues` makes all of them once and saves `web/clues.json`. Sarvam goes between English letters and an Indian script, so each line passes through English letters on the way. Until that file is filled, the second aunty shows her own script.
+- **To and from English letters: [Sarvam transliteration](https://docs.sarvam.ai/api-reference/text/transliterate-text).** Bengali, Gujarati, Kannada, Telugu and Malayalam come out better if they are put in Hindi's script first, and Punjabi if it is sent one word at a time.
+- **Between two Indian scripts: `tools/script.mjs`.** Sarvam does not do this directly, and going through English letters lost too much: a Punjabi "now" came back in Hindi letters as "I". The script moves each letter to its twin and handles the places where the scripts differ.
+
+No native reader has checked the clues yet.
 
 ## The note on the fridge
 
 The browser sends the drawing to `POST /api/note` on our server (`tools/note.mjs`). The server sends it to Sarvam's [Decisions API](https://docs.sarvam.ai/api/token-factory/decisions-api), with a model that reads images, and asks one question with four answers: it owns up, it says water, it blames the cat, or it can't be read. The game gets one of those words and nothing else, and its score comes from the language pack.
 
-Below 50% certainty, after 6 seconds, or without a server, Mummy says she can't read it and asks what it says. That is also what a static host such as GitHub Pages gets.
+With a plain description of each answer, the model took most notes in the southern scripts for a confession. So each answer also carries the player's own lines from the language pack, which shows it what the words look like.
+
+Below 55% certainty, after 6 seconds, or without a server, Mummy says she can't read it and asks what it says. That is also what a static host such as GitHub Pages gets.
+
+**Tested with the real service on 26 December 2026**, on 70 pictures in handwriting-style fonts, in all 11 languages. It read 52 correctly, asked about 17 and got one wrong. Odia is the weakest: it asked about most of those notes. The certainty limit was chosen on the same pictures, and real fingers are messier than fonts, so expect it to ask more often in play. An answer takes about half a second.
 
 The server refuses other websites and stops at 20 notes a minute, so that nobody can spend the key. A note is not stored. `SARVAM_NOTE_MODEL` changes the model.
-
-**Not run with a real key yet.** The tests use a stand-in that answers in the documented format.
 
 ## Rules
 
