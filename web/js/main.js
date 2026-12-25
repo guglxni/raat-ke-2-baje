@@ -1,6 +1,7 @@
 import { createScene } from './kitchen.js';
 import { startAudio, setMuted, setTension, quieten, sfx } from './audio.js';
-import { loadVoice, speak, hushVoice } from './voice.js';
+import { loadVoice, loadLines, speak, hushVoice } from './voice.js';
+import { createLevels } from './levels.js';
 import { openMic, closeMic, onAudio } from './mic.js';
 import { canListen, listen } from './listen.js';
 import { match } from './match.js';
@@ -24,6 +25,10 @@ const ICON = {
   study: '<path d="M2 5c4-1.500 7-1 9 1v14c-2-2-5-2.500-9-1zM22 5c-4-1.500-7-1-9 1v14c2-2 5-2.500 9-1z"/>',
   truth:
     '<path d="M3 11h18c0 5-3 8-6 9H9c-3-1-6-4-6-9zM7 9c0-2 2-2 2-4M12 9c0-2 2-2 2-5M17 9c0-2 1-2 1-4" stroke="currentColor" stroke-width="1.600"/>',
+  window:
+    '<path d="M3 3h18v18H3zM5.500 5.500v5.500H11V5.500zm7.500 0v5.500h5.500V5.500zM5.500 13v5.500H11V13zm7.500 0v5.500h5.500V13z" fill-rule="evenodd"/>',
+  talk: '<path d="M3 4h18v12h-9l-5 5v-5H3z"/>',
+  chit: '<path d="M5 2h10l4 4v16H5zM8 9h8v2H8zm0 4h8v2H8zm0 4h5v2H8z" fill-rule="evenodd"/>',
   quiet: '<path d="M4 11h3v2H4zm6.500 0h3v2h-3zM17 11h3v2h-3z"/>',
   on: '<path d="M3 9v6h4l5 4V5L7 9z"/><path d="M15 8q3 4 0 8M18 5q5 7 0 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   mic: '<path d="M12 2a3.500 3.500 0 0 1 3.500 3.500v6a3.500 3.500 0 0 1-7 0v-6A3.500 3.500 0 0 1 12 2z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
@@ -50,7 +55,11 @@ let L = packs.hi,
   remarked = new Set(), // tones Mummy has already commented on in this game
   run = 0,
   canSpeak = false, // a server that can listen is behind this page
-  speaking = false; // the player chose to say the excuses aloud
+  speaking = false, // the player chose to say the excuses aloud
+  level = 0,
+  played = null, // the level that just ended
+  spot = 0, // the station with the ring
+  arrive = null; // what happens there
 world.hooks.hop = sfx.hop;
 world.hooks.hit = (v) => {
   sfx.clang(v);
@@ -72,9 +81,29 @@ function setLanguage(l) {
   $('meter').setAttribute('aria-label', L.ui.meter);
   $('answerLabel').textContent = L.ui.answer;
   $('speak').children[1].textContent = L.ui.speak;
-  if (state === 'menu') card('', L.ui.title, L.ui.intro, L.ui.start);
+  if (state === 'menu') menu();
+}
+const introOf = () => [L.ui.intro, L.building.intro, L.chit.intro][level],
+  menu = () => card('', L.ui.title, introOf(), L.ui.start);
+function drawLevels() {
+  $('levels').replaceChildren(
+    ...L.levels.names.map((name, i) => {
+      const b = document.createElement('button');
+      b.innerHTML = icon(['dabba', 'window', 'chit'][i]);
+      b.append(name);
+      b.setAttribute('aria-pressed', i === level);
+      b.onclick = () => {
+        level = i;
+        if (state === 'menu') return menu();
+        $('go').textContent = i === played ? L.ui.again : L.ui.start;
+        drawLevels();
+      };
+      return b;
+    }),
+  );
 }
 function card(kind, title, text, button) {
+  drawLevels();
   const c = $('card');
   c.className = kind;
   $('cardTitle').textContent = title;
@@ -83,6 +112,7 @@ function card(kind, title, text, button) {
   $('langs').hidden = !!kind;
   $('speak').hidden = !canSpeak;
   $('recap').hidden = !kind;
+  $('picture').hidden = !(kind && $('picture').getAttribute('src'));
   $('recap').replaceChildren(
     ...(kind ? said : []).map(([s, a, b], i) => {
       const li = document.createElement('li'),
@@ -126,7 +156,8 @@ const burst = () => {
   }
   return `polygon(${p})`;
 };
-function say(who, text, mood = '') {
+// `sub` is a smaller second line: what a neighbour's words mean in your language.
+function say(who, text, mood = '', sub = '') {
   const b = $('bubble'),
     p = b.firstElementChild;
   b.hidden = true;
@@ -138,6 +169,11 @@ function say(who, text, mood = '') {
       return i ? [' ', s] : [s];
     }),
   );
+  if (sub) {
+    const s = document.createElement('small');
+    s.textContent = sub;
+    p.append(s);
+  }
   b.style.setProperty('--burst', burst());
   b.className = `${who} ${mood}`;
   b.hidden = false;
@@ -146,14 +182,19 @@ function say(who, text, mood = '') {
   sfx.pop();
 }
 let quietAt = 0; // when her voice will have stopped
+function sayAloud(lines, near) {
+  const voice = speak(lines, near);
+  quietAt = performance.now() + voice;
+  return voice;
+}
 // Mummy says her lines out loud if they are recorded. Resolves when they have been read and heard.
 function mummySays(lines, mood, near, least = 0) {
   const text = lines.join(' ');
   say('mum', text, mood);
-  const voice = speak(lines, near);
-  quietAt = performance.now() + voice;
-  return wait(Math.max(least || readTime(text), voice + 250));
+  return heard(text, lines, near, least);
 }
+const heard = (text, lines, near, least = 0) =>
+  wait(Math.max(least || readTime(text), sayAloud(lines, near) + 250));
 function hush() {
   hushVoice();
   $('bubble').hidden = true;
@@ -162,7 +203,9 @@ function hush() {
 function place() {
   if (!anchor) return;
   const b = $('bubble'),
-    [x, y] = world.screen(anchor === 'me' ? world.headPoint() : world.doorPoint),
+    [x, y] = world.screen(
+      anchor === 'me' ? world.headPoint() : anchor === 'out' ? world.windowPoint : world.doorPoint,
+    ),
     w = b.offsetWidth,
     h = b.offsetHeight,
     l = Math.max(10, Math.min(innerWidth - w - 10, anchor === 'me' ? x - w / 2 : x - 20));
@@ -231,7 +274,7 @@ function iris(closing) {
 
 // ---------- one question from Mummy ----------
 // Resolves to the excuse, with spoken: true if it was said aloud, or to null when the match burns out.
-function askExcuse(list) {
+function askExcuse(list, label = L.ui.answer) {
   return new Promise((done) => {
     const box = $('buttons'),
       order = [...list].sort(() => Math.random() - 0.5),
@@ -263,7 +306,7 @@ function askExcuse(list) {
           t = document.createElement('span');
         b.dataset.s = e.story;
         b.style.animationDelay = i * 0.08 + 's';
-        b.innerHTML = icon(e.story);
+        b.innerHTML = icon(e.icon ?? e.story);
         t.append(
           ...e.say.split(' ').flatMap((w, n) => {
             const s = document.createElement('span');
@@ -280,7 +323,7 @@ function askExcuse(list) {
       }),
     );
     addEventListener('keydown', key);
-    $('answerLabel').textContent = L.ui.answer;
+    $('answerLabel').textContent = label;
     $('heard').hidden = true;
     $('excuses').className = '';
     $('excuses').hidden = false;
@@ -440,25 +483,33 @@ async function encounter() {
   nextGoal();
 }
 function nextGoal() {
+  walkTo(round, STEPS[round], L.goals[round], encounter);
+  steps(STEPS, round);
+}
+function walkTo(station, picture, text, then) {
   state = 'walk';
+  spot = station;
+  arrive = then;
   world.S.face = false;
   world.focus(null);
-  world.mark(round);
+  world.mark(station);
   const g = $('goal');
   g.hidden = true;
-  g.firstElementChild.outerHTML = icon(STEPS[round]);
-  g.lastElementChild.textContent = L.goals[round];
+  g.firstElementChild.outerHTML = icon(picture);
+  g.lastElementChild.textContent = text;
   g.hidden = false;
+}
+function steps(pictures, now) {
   $('steps').replaceChildren(
-    ...STEPS.map((s, i) => {
+    ...pictures.map((s, i) => {
       const li = document.createElement('li');
-      li.className = i < round ? 'done' : i === round ? 'now' : '';
+      li.className = i < now ? 'done' : i === now ? 'now' : '';
       li.innerHTML = icon(s);
       return li;
     }),
   );
 }
-async function lose(gone) {
+async function lose(gone, words = L.end.lose) {
   state = 'end';
   const heard = mummySays([L.caught], 'shout', 1, 3450);
   world.focus(world.doorFocus, 1.5);
@@ -470,10 +521,17 @@ async function lose(gone) {
   hush();
   $('danger').className = '';
   world.focus(null);
-  closeMic();
-  card('lose', ...L.end.lose, L.ui.again);
+  finish('lose', words);
 }
-async function win(truth, gone) {
+// A level that is won offers the next one.
+function finish(kind, words) {
+  closeMic();
+  played = level;
+  const next = kind !== 'lose' && level + 1 < L.levels.names.length;
+  if (next) level++;
+  card(kind, ...words, next ? L.levels.next : L.ui.again);
+}
+async function win(truth, gone, words = truth ? L.end.truth : L.end.win) {
   state = 'end';
   hush();
   $('steps').lastElementChild.className = 'done';
@@ -486,8 +544,7 @@ async function win(truth, gone) {
   await wait(truth ? 2300 : 1900);
   if (gone()) return;
   world.focus(null);
-  closeMic();
-  card(truth ? 'truth' : 'win', ...(truth ? L.end.truth : L.end.win), L.ui.again);
+  finish(truth ? 'truth' : 'win', words);
 }
 async function begin() {
   if (state === 'opening') return;
@@ -502,19 +559,69 @@ async function begin() {
   round = 0;
   story = null;
   said = [];
+  $('picture').removeAttribute('src');
   remarked.clear();
   world.reset();
   setShak(12);
-  setClock(0);
+  setClock(level * 20);
   $('card').hidden = true;
   $('hud').hidden = false;
   hush();
   Object.assign(world.view, { right: 0, top: wide() ? 0.1 : 0.16, bottom: wide() ? 0.12 : 0.24 });
   world.resize();
-  nextGoal();
-  if (from === 'menu') $('goal').lastElementChild.textContent = `${L.goals[0]} · ${L.ui.move}`;
+  [nextGoal, levels.building, levels.chit][level]();
+  if (from === 'menu') $('goal').lastElementChild.textContent += ` · ${L.ui.move}`;
   iris(false);
 }
+
+// The later levels live in levels.js. They use the same bubbles, timer, meter and endings.
+const levels = createLevels({
+  world,
+  packs,
+  sfx,
+  $,
+  wait,
+  say,
+  hush,
+  hushVoice,
+  speak: sayAloud,
+  heard,
+  mummySays,
+  loadLines,
+  askExcuse,
+  setShak,
+  setClock,
+  walkTo,
+  steps,
+  win,
+  lose,
+  LIMIT,
+  note: (...line) => said.push(line),
+  get L() {
+    return L;
+  },
+  get lang() {
+    return lang;
+  },
+  get run() {
+    return run;
+  },
+  get shak() {
+    return shak;
+  },
+  get minute() {
+    return minute;
+  },
+  get muted() {
+    return muted;
+  },
+  talking() {
+    state = 'talk';
+    world.mark(null);
+    $('goal').hidden = true;
+    world.S.target = null;
+  },
+});
 
 // ---------- input ----------
 $('go').onclick = begin;
@@ -604,7 +711,7 @@ world.start(() => {
       });
       if (x || z) world.moveTo(world.kid.root.position.x + x, world.kid.root.position.z + z);
     }
-    if (world.distanceTo(round) < 0.42) encounter();
+    if (world.distanceTo(spot) < 0.42) arrive();
   }
   place();
 });
@@ -616,5 +723,8 @@ window.game = {
   },
   get shak() {
     return shak;
+  },
+  get her() {
+    return levels.her; // the neighbour's language, for the tests
   },
 };

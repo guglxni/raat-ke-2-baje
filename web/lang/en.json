@@ -36,5 +36,87 @@
     "lose": ["Caught!", "Mummy is up. The noodles are still in the dabba."],
     "win": ["You got away with it!", "Hot noodles, and not a sound in the house."],
     "truth": ["A two-packet win", "You told the truth, so Mummy came to eat too."]
+  },
+  "langs": {
+    "hi": "Hindi",
+    "en": "English",
+    "kn": "Kannada",
+    "ta": "Tamil",
+    "te": "Telugu",
+    "ml": "Malayalam",
+    "mr": "Marathi",
+    "gu": "Gujarati",
+    "bn": "Bengali",
+    "pa": "Punjabi",
+    "od": "Odia"
+  },
+  "levels": {
+    "next": "Next level",
+    "names": [
+      "Mummy",
+      "Neighbours",
+      "The note"
+    ]
+  },
+  "building": {
+    "intro": "The cooker whistle woke the neighbours. Work out each one's language and hush her before Mummy hears.",
+    "goal": "Go to the window",
+    "answer": "Which language is that?",
+    "hush": "It's nothing, aunty! Go back to sleep!",
+    "sleep": "Fine. But send me some noodles too.",
+    "what": "I didn't understand a word!",
+    "end": {
+      "win": [
+        "The building sleeps!",
+        "Three neighbours hushed. All three want noodles."
+      ],
+      "lose": [
+        "Everyone is up!",
+        "The neighbours were so loud that Mummy woke up."
+      ]
+    }
+  },
+  "chit": {
+    "intro": "The noodles are gone. Leave Mummy a note before she finds the empty packet.",
+    "goal": "Go to the fridge",
+    "prompt": "Write to Mummy: who ate the noodles?",
+    "clear": "Wipe",
+    "done": "Stick it up",
+    "reading": "What is this on the fridge? Let me get my glasses.",
+    "unclear": "Is this handwriting or a line of ants? Read it to me.",
+    "notes": [
+      {
+        "story": "truth",
+        "say": "I ate them, Mummy. Sorry.",
+        "shak": -20,
+        "reply": "At least you told me. Now wash the pot."
+      },
+      {
+        "story": "water",
+        "say": "I only drank water, Mummy.",
+        "shak": 30,
+        "reply": "Since when does water leave masala on the plate?"
+      },
+      {
+        "story": "cat",
+        "say": "The cat ate the noodles.",
+        "shak": 70,
+        "reply": "The cat can write also? Call it here."
+      }
+    ],
+    "end": {
+      "truth": [
+        "Forgiven!",
+        "You owned up, and Mummy kept the note."
+      ],
+      "win": [
+        "She let it go",
+        "She does not believe you. But she is sleepy."
+      ],
+      "lose": [
+        "Caught in writing!",
+        "Cats cannot write, and Mummy knows it."
+      ]
+    }
   }
 }

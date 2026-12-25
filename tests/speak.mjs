@@ -186,6 +186,8 @@ async function game(name, { lang, picks, end, listener, live }) {
       window.colours = [];
       new MutationObserver(() => {
         const b = document.querySelector('#excuses:not([hidden]) .heard');
+        // Kept, because it is on screen for less than half a second and a busy computer can miss it.
+        if (b?.classList.contains('chosen')) window.chosen = b.dataset.s;
         if (b) window.colours.push([b.dataset.s, b.querySelectorAll('.said').length]);
       }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] });
     });
@@ -207,6 +209,7 @@ async function game(name, { lang, picks, end, listener, live }) {
       await page.evaluate(async (n) => {
         const { STATIONS } = await import('./js/kitchen.js');
         window.colours = [];
+        window.chosen = null;
         window.game.world.moveTo(STATIONS[n].x, STATIONS[n].z);
       }, i);
       await page.waitForSelector('#excuses.listening:not([hidden])', { timeout: 90_000 });
@@ -214,14 +217,16 @@ async function game(name, { lang, picks, end, listener, live }) {
       const began = Date.now();
       if (pick) await page.evaluate((b) => window.talk(b), sound || null);
       if (pick)
-        await page.waitForSelector('#buttons .chosen', { timeout: 20_000 }).catch(async () => {
-          const seen = await page.evaluate(() => [
-            document.querySelector('#answerLabel').textContent,
-            document.querySelector('#heard').textContent,
-            window.colours,
-          ]);
-          assert.fail(`${lang} ${pick} was not chosen: ${JSON.stringify(seen)}`);
-        });
+        await page
+          .waitForFunction((s) => window.chosen === s, pick, { timeout: 20_000 })
+          .catch(async () => {
+            const seen = await page.evaluate(() => [
+              document.querySelector('#answerLabel').textContent,
+              document.querySelector('#heard').textContent,
+              window.colours,
+            ]);
+            assert.fail(`${lang} ${pick} was not chosen: ${JSON.stringify(seen)}`);
+          });
       const took = Date.now() - began;
       if (process.env.SHOT && pick) await page.screenshot({ path: `${process.env.SHOT}/${name}-${i}.png` });
       await page.waitForSelector('#excuses[hidden]', { state: 'attached', timeout: 90_000 });

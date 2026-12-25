@@ -82,10 +82,21 @@
       <div id="buttons"></div>
     </section>
 
+    <section id="chit" hidden>
+      <p id="chitPrompt"></p>
+      <canvas id="paper" width="600" height="360"></canvas>
+      <div>
+        <button id="wipe"></button>
+        <button id="stick"></button>
+      </div>
+    </section>
+
     <section id="card" hidden>
       <h1 id="cardTitle"></h1>
       <p id="cardText"></p>
+      <img id="picture" alt="" hidden />
       <ul id="recap" hidden></ul>
+      <div id="levels"></div>
       <div id="langs"></div>
       <button id="speak" aria-pressed="false" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"></svg><span></span><i></i>
