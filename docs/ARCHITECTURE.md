@@ -47,7 +47,7 @@ One question, in order:
 2. Mummy asks. Three excuses appear in random order and an 8 second match starts burning.
 3. The player picks, or the match burns out. If they chose to speak, the match is lit when Mummy stops talking, and burns for 10 seconds.
 4. Four footsteps. This pause is deliberate: it is the joke's timing, and later it hides the network call.
-5. Suspicion changes and Mummy replies. If the line is recorded, the game waits for her to finish it.
+5. Suspicion changes and Mummy replies. With a key she [does this as an agent](SARVAM.md#mummy-is-an-agent): what she looks at is shown first, and she can ask something back. If the line is recorded, the game waits for her to finish it.
 
 Each game has a run number. Every step checks that its run is still the current one, so an old game can never speak into a new one.
 
@@ -110,6 +110,7 @@ A game starts at 12. The limit is 75 (`LIMIT` in `main.js`).
 | `goals`                            | Three tasks, in order                                   |
 | `rounds[].ask`                     | Mummy's question                                        |
 | `rounds[].excuses[]`               | `story`, `say` (you), `reply` (Mummy), `shak` (score)   |
+| `mind`                             | Her notebook, and what she looks at                     |
 | `tone`                             | Mummy on how you said it: steady, whisper, shaky, shout |
 | `changed`, `silent`, `caught`      | Mummy when you switch story, say nothing, or go too far |
 | `end.lose`, `end.win`, `end.truth` | Title and one line for each ending                      |

@@ -6,7 +6,7 @@ import { createTalks } from './talk.js';
 import { openMic, closeMic, onAudio } from './mic.js';
 import { createAccount } from './account.js';
 import { listen } from './listen.js';
-import { askMummy } from './answer.js';
+import { askMummy, keepNotebook, notebook } from './answer.js';
 import { match } from './match.js';
 import { listenForTone, TONE_SHAK } from './tone.js';
 
@@ -15,6 +15,8 @@ const LIMIT = 75; // suspicion at which Mummy switches the light on
 const ANSWER_MS = 8000;
 const SPEAK_MS = 10000; // saying it takes longer than tapping it
 const MIC_MS = 8000; // to open the microphone, with time to answer the browser's question
+const ASKS = 2; // questions of her own in one game, or it never ends
+const STEP_MS = 850; // to see each thing she does
 const OWN = { shak: 18 }; // an excuse of your own, when nobody could judge it
 const GRACE_MS = 3500; // for a player who is still talking when the match burns out
 const $ = (id) => document.getElementById(id),
@@ -34,6 +36,9 @@ const ICON = {
     '<path d="M3 3h18v18H3zM5.500 5.500v5.500H11V5.500zm7.500 0v5.500h5.500V5.500zM5.500 13v5.500H11V13zm7.500 0v5.500h5.500V13z" fill-rule="evenodd"/>',
   talk: '<path d="M3 4h18v12h-9l-5 5v-5H3z"/>',
   chit: '<path d="M5 2h10l4 4v16H5zM8 9h8v2H8zm0 4h8v2H8zm0 4h5v2H8z" fill-rule="evenodd"/>',
+  look: '<path d="M12 5c5 0 9 4 10 7-1 3-5 7-10 7S3 15 2 12c1-3 5-7 10-7zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2.500a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3z" fill-rule="evenodd"/>',
+  steps:
+    '<path d="M7 3c2 0 3 2 3 5s-1 4-3 4-3-1-3-4 1-5 3-5zM5 14h4v2a2 2 0 0 1-4 0zM17 7c2 0 3 2 3 5s-1 4-3 4-3-1-3-4 1-5 3-5zm-2 11h4v1a2 2 0 0 1-4 0z"/>',
   own: '<path d="M3 4h18v12h-9l-5 5v-5H3zM7 8v2h10V8zm0 3.500v2h6v-2z" fill-rule="evenodd"/>',
   quiet: '<path d="M4 11h3v2H4zm6.500 0h3v2h-3zM17 11h3v2h-3z"/>',
   on: '<path d="M3 9v6h4l5 4V5L7 9z"/><path d="M15 8q3 4 0 8M18 5q5 7 0 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
@@ -76,6 +81,9 @@ let L = packs.hi,
   said = [],
   past = [], // what the player has said in this game
   used = [], // and what Mummy made up about it
+  facts = [], // her notebook
+  asked = 0, // questions of her own
+  game = '', // a random name, so that she remembers this one
   remarked = new Set(), // tones Mummy has already commented on in this game
   run = 0,
   canPlay = false, // signed in, or on a server that does not ask for it
@@ -106,6 +114,7 @@ function setLanguage(l) {
   $('meter').setAttribute('aria-label', L.ui.meter);
   $('answerLabel').textContent = L.ui.answer;
   $('speak').children[1].textContent = L.ui.speak;
+  $('mind').firstElementChild.textContent = L.mind.title;
   account.draw();
   if (state === 'menu') menu();
 }
@@ -460,6 +469,110 @@ function askExcuse(list, label = L.ui.answer, ownWords = false) {
 const readTime = (s) => 1500 + s.length * 45,
   moodOf = () => (shak >= LIMIT ? 'shout' : shak > LIMIT * 0.5 ? 'sharp' : '');
 
+// Mummy, the agent, at work. Shows each thing she does for a moment, one after another, once `after` is over.
+function watchHer(after, gone) {
+  let acting = after;
+  const act = async (step) => {
+    if (gone()) return;
+    const b = document.createElement('li');
+    if (step.look) {
+      world.lookAt(step.look);
+      b.innerHTML = icon('look');
+      b.append(L.mind[step.look] ?? '');
+    } else if (step.closer) {
+      world.focus(world.doorFocus, 1.4);
+      world.S.near = 1;
+      sfx.step(0.9);
+      world.shake(0.2);
+      b.innerHTML = icon('steps');
+      b.append(L.mind.closer);
+    } else {
+      facts.push(step.fact);
+      b.innerHTML = icon('chit');
+      b.append(step.fact);
+    }
+    $('mind').hidden = false;
+    $('mind').lastElementChild.append(b);
+    sfx.pop();
+    await wait(STEP_MS);
+  };
+  return { onStep: (step) => (acting = acting.then(() => act(step))), done: () => acting };
+}
+function closeMind() {
+  $('mind').hidden = true;
+  $('mind').lastElementChild.replaceChildren();
+}
+// What happens after an excuse: she thinks, looks round, and answers. Resolves to three answers for the player to
+// choose from when she asks something back. `extra` is the answer to that, and costs half.
+async function reply(pick, scripted, gone, extra = false) {
+  hushVoice(); // an answer cuts her off
+  const switched = pick && scripted && pick.story !== 'truth' && story && pick.story !== story;
+  if (pick) {
+    world.kid.S.mood = 'talk';
+    world.focus(world.kidFocus(), 1.4);
+    say('me', pick.say);
+    if (pick.story === 'cat')
+      setTimeout(() => {
+        world.cat.blame();
+        sfx.meow();
+      }, 750);
+  }
+  const spoken = wait(pick ? 1500 : 0);
+  const her = watchHer(spoken, gone);
+  const about = { game, lang, place: 'door', round, past, used, shak, changed: Boolean(switched) };
+  const live =
+    pick && askMummy({ ...about, pick, last: extra || asked >= ASKS, yesterday: notebook(lang) }, her.onStep);
+  await spoken;
+  world.kid.S.mood = 'scared';
+  hush();
+  if (!extra) {
+    world.focus(world.doorFocus, 1.34);
+    for (let i = 0; i < 4; i++) {
+      sfx.step(0.45 + i * 0.18);
+      world.shake(0.12 + i * 0.05);
+      world.S.near = 0.55 + i * 0.15;
+      await wait(340);
+    }
+  }
+  const hers = await live; // the pause while she thinks
+  await her.done();
+  if (gone()) return;
+  closeMind();
+  world.focus(world.doorFocus, 1.34);
+  // An excuse of your own may turn out to be one of the stories after all.
+  if (pick && !scripted) Object.assign(pick, OWN, hers?.story && { story: hers.story, shak: hers.shak });
+  if (extra && pick?.shak > 0) pick.shak = Math.round(pick.shak / 2);
+  const tone = pick?.tone; // only an answer said aloud has one
+  const changed = scripted ? switched : hers?.changed;
+  setShak(shak + (pick ? pick.shak + (changed ? (extra ? 6 : 12) : 0) + (TONE_SHAK[tone] ?? 0) : 25), true);
+  const remark = tone && !changed && !remarked.has(tone);
+  if (remark) remarked.add(tone);
+  // Her own words already deal with a changed story. A remark on the voice goes first, if it is recorded.
+  const lines = pick
+    ? [
+        ...(changed && !hers?.reply ? [L.changed] : []),
+        ...(remark ? [L.tone[tone]] : []),
+        hers?.reply ?? pick.reply ?? (remark ? '' : L.tone.steady),
+      ].filter(Boolean)
+    : [L.silent];
+  if (pick) {
+    if (pick.story !== 'own') story = pick.story;
+    past.push(pick.say);
+  }
+  if (hers?.reply) used.push(hers.reply);
+  said.push([pick ? pick.story : 'quiet', pick ? pick.say : '…', lines.join(' ')]);
+  world.S.wag = shak > LIMIT * 0.5 ? 1 : 0;
+  if (shak >= LIMIT) {
+    sfx.sting();
+    world.shake(0.5);
+  }
+  const words = mummySays(lines, moodOf(), 0.4 + (0.6 * shak) / LIMIT);
+  if (hers?.excuses && shak < LIMIT) {
+    await wait(750); // you may answer before she finishes
+    return hers.excuses;
+  }
+  await words;
+}
 async function encounter() {
   const me = run,
     gone = () => me !== run;
@@ -492,62 +605,20 @@ async function encounter() {
   const Q = L.rounds[round];
   mummySays([Q.ask], moodOf(), shak / LIMIT); // you may answer before she finishes
   await wait(750);
-  const pick = await askExcuse(Q.excuses, L.ui.answer, true);
+  let pick = await askExcuse(Q.excuses, L.ui.answer, true);
   if (gone()) return;
-  hushVoice(); // an answer cuts her off
-  const switched = pick && pick.story !== 'truth' && story && pick.story !== story;
-  const live = pick && askMummy({ lang, place: 'door', round, past, used, pick, changed: Boolean(switched) });
-  if (pick) {
-    world.kid.S.mood = 'talk';
-    world.focus(world.kidFocus(), 1.4);
-    say('me', pick.say);
-    if (pick.story === 'cat')
-      setTimeout(() => {
-        world.cat.blame();
-        sfx.meow();
-      }, 750);
-    await wait(1500);
-    world.kid.S.mood = 'scared';
+  let more = await reply(pick, Q.excuses.includes(pick) || pick?.story !== 'own', gone);
+  // She can want to know more, and then her own question gets an answer too.
+  if (more && !gone() && shak < LIMIT) {
+    asked++;
+    pick = await askExcuse(
+      more.map((say) => ({ story: 'own', say })),
+      L.ui.answer,
+      true,
+    );
+    if (gone()) return;
+    more = await reply(pick, false, gone, true);
   }
-  hush();
-  world.focus(world.doorFocus, 1.34);
-  for (let i = 0; i < 4; i++) {
-    sfx.step(0.45 + i * 0.18);
-    world.shake(0.12 + i * 0.05);
-    world.S.near = 0.55 + i * 0.15;
-    await wait(340);
-  }
-  const hers = await live; // the pause while she thinks
-  if (gone()) return;
-  // An excuse of your own may turn out to be one of the stories after all.
-  if (pick?.story === 'own') Object.assign(pick, OWN, hers?.story && { story: hers.story, shak: hers.shak });
-  if (pick?.story === 'cat' && !Q.excuses.includes(pick) && hers) world.cat.blame();
-  const tone = pick?.tone; // only an answer said aloud has one
-  const changed =
-    pick && pick.story !== 'truth' && story && (pick.story === 'own' ? hers?.changed : pick.story !== story);
-  setShak(shak + (pick ? pick.shak + (changed ? 12 : 0) + (TONE_SHAK[tone] ?? 0) : 25), true);
-  const remark = tone && !changed && !remarked.has(tone);
-  if (remark) remarked.add(tone);
-  // Her own words already deal with a changed story. A remark on the voice goes first, if it is recorded.
-  const lines = pick
-    ? [
-        ...(changed && !hers?.reply ? [L.changed] : []),
-        ...(remark ? [L.tone[tone]] : []),
-        hers?.reply ?? pick.reply ?? (remark ? '' : L.tone.steady),
-      ].filter(Boolean)
-    : [L.silent];
-  if (pick) {
-    if (pick.story !== 'own') story = pick.story;
-    past.push(pick.say);
-  }
-  if (hers?.reply) used.push(hers.reply);
-  said.push([pick ? pick.story : 'quiet', pick ? pick.say : '…', lines.join(' ')]);
-  world.S.wag = shak > LIMIT * 0.5 ? 1 : 0;
-  if (shak >= LIMIT) {
-    sfx.sting();
-    world.shake(0.5);
-  }
-  await mummySays(lines, moodOf(), 0.4 + (0.6 * shak) / LIMIT);
   if (gone()) return;
   world.S.wag = 0;
   setClock(minute + 4 + round);
@@ -603,6 +674,8 @@ async function lose(gone, words = L.end.lose) {
 // A level that is won offers the next one.
 function finish(kind, words) {
   closeMic();
+  if (facts.length) said.push(['chit', L.mind.title, facts.join(' · ')]);
+  keepNotebook(lang, facts);
   played = level;
   const next = kind !== 'lose' && level + 1 < L.levels.names.length;
   if (next) level++;
@@ -641,6 +714,10 @@ function tidy() {
   said = [];
   past = [];
   used = [];
+  facts = [];
+  asked = 0;
+  game = Math.random().toString(36).slice(2);
+  closeMind();
   $('picture').removeAttribute('src');
   remarked.clear();
   world.room(LEVELS[level].room);
@@ -710,6 +787,14 @@ const tools = {
   lose,
   LIMIT,
   note: (...line) => said.push(line),
+  watchHer,
+  closeMind,
+  get game() {
+    return game;
+  },
+  get notebook() {
+    return notebook(lang);
+  },
   get L() {
     return L;
   },

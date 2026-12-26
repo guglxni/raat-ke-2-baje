@@ -2,6 +2,7 @@
 // sets a time limit and gives up quietly. Null means that it did not work, and the game goes on with its script.
 //   decide  typed answers to questions, about words or pictures, with a probability for each
 //   chat    one line written by a character
+//   think   the next move of an agent: which of its tools it wants to use
 //   voice   that line spoken, as mp3
 //   guard   who may spend the key: only our own page, only players who are allowed, only so often
 import { address } from './players.mjs';
@@ -75,6 +76,28 @@ export async function chat(
   const choice = (await res?.json().catch(() => null))?.choices?.[0];
   if (choice?.finish_reason === 'length') return null; // half a sentence is worse than none
   return choice?.message?.content?.trim() || null;
+}
+
+// Like chat, but the model has to pick from `tools`. `must` names the only one it may use now. Returns its message,
+// with tool_calls, to be put back in `messages`.
+export async function think({ messages, tools, must, maxTokens = 300, ms = 4000 }, { call = fetch } = {}) {
+  const res = await post(
+    '/v2/chat/completions',
+    {
+      model: process.env.SARVAM_CHAT_MODEL || 'sarvam-105b-conversations',
+      messages,
+      tools,
+      tool_choice: must ? { type: 'function', function: { name: must } } : 'required',
+      max_tokens: maxTokens,
+      temperature: 0.7,
+    },
+    ms,
+    call,
+  );
+  const message = (await res?.json().catch(() => null))?.choices?.[0]?.message;
+  return message?.tool_calls?.length
+    ? { role: 'assistant', content: message.content ?? '', tool_calls: message.tool_calls }
+    : null;
 }
 
 // The mp3 as a Buffer, or with stream: true as a stream that starts long before the sentence is finished.

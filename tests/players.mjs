@@ -144,7 +144,7 @@ function person(ip) {
     note: async () => {
       const body = JSON.stringify({ image: 'data:image/jpeg;base64,AAAA', lang: 'hi', place: 'note' });
       const r = await go('/api/mummy', { method: 'POST', body });
-      return r.ok ? ((await r.json()).story ?? null) : r.status;
+      return r.ok ? (JSON.parse((await r.text()).trim().split('\n').at(-1)).story ?? null) : r.status;
     },
     post,
   };

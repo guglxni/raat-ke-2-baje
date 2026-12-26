@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { makeClues } from '../tools/clues.mjs';
 import { createListener } from '../tools/listen.mjs';
-import { answer, judge } from '../tools/mummy.mjs';
+import { answer, investigate, judge } from '../tools/mummy.mjs';
 import { readNote, written } from '../tools/note.mjs';
 import { createPlayers } from '../tools/players.mjs';
 import { respell } from '../tools/script.mjs';
@@ -81,10 +81,34 @@ const call = async (to, { headers, body }) => {
         Object.keys(asked.questions).map((q) => [q, { noul: mind.is?.includes(q) ? 0.9 : 0.1 }]),
       ),
     });
+  // The agent looks at whatever is offered first, and then says her line.
+  if (asked.tools && mind.says) {
+    const looks = asked.tools.find((t) => t.function.name === 'look_at');
+    const seen = asked.messages.at(-1).role === 'tool';
+    return tools(
+      looks && !seen
+        ? ['look_at', { thing: looks.function.parameters.properties.thing.enum[0] }]
+        : ['speak', { line: mind.says }],
+    );
+  }
   const text = asked.messages?.[0].content[0].type === 'image_url' ? mind.reads : mind.says;
   if (asked.messages && text) return Response.json({ choices: [{ message: { content: text } }] });
   return new Response('', { status: 503 });
 };
+const tools = (...uses) =>
+  Response.json({
+    choices: [
+      {
+        message: {
+          tool_calls: uses.map(([name, args], i) => ({
+            id: `t${i}`,
+            type: 'function',
+            function: { name, arguments: JSON.stringify(args) },
+          })),
+        },
+      },
+    ],
+  });
 const ai = { call };
 const looks = (story, sure) => ({ choice: story, probabilities: { [story]: sure } });
 minds.Hindi = { reads: 'मोदी', looks: looks('unclear', 0.8), says: '"किसने खाया?"' };
@@ -102,6 +126,63 @@ await answer({ ...said, verdict: await judge(said, ai) }, ai);
 assert.ok(!JSON.stringify(sent.at(-1).body).includes('मोदी'), 'a holy name does not reach her');
 minds.Hindi.says = 'Who ate it?';
 assert.equal(await answer({ ...said, verdict }, ai), null, 'an answer in English letters is not shown');
+// The agent: her next moves come from a list, and we look at what she was told.
+{
+  const plays = [
+    // Speaking and looking at once: she has to read what she found first.
+    [
+      ['look_at', { thing: 'cat' }],
+      ['speak', { line: 'बिल्ली?', then: 'let_go' }],
+    ],
+    [['look_at', { thing: 'roof' }]],
+    [['speak', { line: 'Which cat?' }]], // the wrong script
+    [
+      [
+        'speak',
+        {
+          line: 'बिल्ली तो सो रही है, फिर कौन था?',
+          then: 'ask_more',
+          excuses: ['मैं भूखा था', 'चूहा था', 'भूत था'],
+        },
+      ],
+    ],
+  ];
+  const seen = [];
+  const plan = async (to, { body }) => {
+    seen.push(JSON.parse(body));
+    return tools(...plays.shift());
+  };
+  const steps = [];
+  const turn = {
+    game: 'g',
+    text: 'बिल्ली थी',
+    lang: 'hi',
+    place: 'door',
+    last: false,
+    verdict: { story: 'cat' },
+  };
+  const end = await investigate(turn, (s) => steps.push(s), { call: plan });
+  assert.deepEqual(end, {
+    reply: 'बिल्ली तो सो रही है, फिर कौन था?',
+    excuses: ['मैं भूखा था', 'चूहा था', 'भूत था'],
+  });
+  assert.deepEqual(steps, [{ look: 'cat' }], 'only things that are there');
+  const things = (r) =>
+    r.tools.find((t) => t.function.name === 'look_at').function.parameters.properties.thing.enum;
+  assert.ok(
+    things(seen[0]).includes('cat') && !things(seen[1]).includes('cat'),
+    'never the same thing twice',
+  );
+  assert.equal(seen[3].tool_choice.function.name, 'speak', 'she has to come to an end');
+  plays.push([['speak', { line: 'अच्छा?', then: 'ask_more', excuses: ['क', 'ख', 'ग'] }]]);
+  const next = await investigate({ ...turn, last: true }, () => {}, { call: plan });
+  assert.deepEqual(next, { reply: 'अच्छा?' }, 'no more questions when it is enough');
+  assert.ok(seen.at(-1).messages.length > 6, 'she remembers the turn before');
+  assert.equal(
+    await investigate(turn, () => {}, { call: async () => new Response('', { status: 503 }) }),
+    null,
+  );
+}
 assert.ok(written('noodles ਖਾਧੇ', 'pa'));
 assert.ok(!written('నోటిలో', 'kn'), 'the script of a neighbour');
 
