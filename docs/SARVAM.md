@@ -69,6 +69,19 @@ Three aunties call out in three languages, using the recordings above. For the s
 
 No native reader has checked the clues yet.
 
+### With a key, they are characters
+
+`tools/neighbours.mjs` draws three of six aunties for every game: a gossip, a retired headmistress, the best cook in the building, one who is afraid of ghosts, one who lives for TV serials, and one on a diet. Each calls out something new in her own language, in a live voice. Once you have named her language you see what it means, and you can tap one of three answers, type or speak.
+
+- **She understands you, and you understand her, across two languages.** The player answers in their language, she replies in hers, and a second call translates for the bubble. Asked for both at once, the model mixed the languages up. [Sarvam's translation service](https://docs.sarvam.ai/api-reference/text/translate-text) took 0.9 to 2.5 seconds in our tries where the conversation model takes about 0.4, so the game uses the model.
+- **Each of them wants something.** Her first words hint at it. Praise the cook's dal and she goes back to bed happy.
+- **They talk to each other.** After each answer she posts in the building group, in her own language. The next aunty has read it, so a ghost on the stairs comes back to you from another window. If your story has changed, she notices, and it costs 12 more.
+- **Mummy is in that group too.** The posts go into her notebook, and she may bring them up in the next game.
+- **The code keeps the score**, from yes/no questions to Prism, as it does for Mummy.
+- **If a step fails or takes too long, the scripted line plays.** A game counts as one conversation in `TALKS_A_DAY`.
+
+**Tried on 26 December 2026** with the real service, for players of six languages and aunties of all 11. An answer took about 1.3 seconds before her voice. No native speaker has read what they say, and translations are sometimes odd. A game makes about 18 calls to the model, and Sarvam refused some when several games ran at once in a test, so the server tries such a call once more.
+
 ## Mummy is an agent
 
 With a key, Mummy is a language model in a loop, not a list of lines. For each excuse she decides what to do, our code does it in the kitchen and tells her what she found, and she decides again, until she speaks.
@@ -90,12 +103,12 @@ sequenceDiagram
   S-->>P: her line and her live voice, and three new answers to pick from
 ```
 
-| Tool          | What it does                                                                                                  |
-| ------------- | ------------------------------------------------------------------------------------------------------------- |
-| `look_at`     | The dabba, the matka, the stove, the cat, the window or the child. She is told what the player can really see |
-| `write_down`  | A fact for her notebook, shown on screen and on the last card                                                 |
-| `come_closer` | One step out of the door                                                                                      |
-| `speak`       | Ends her turn. She can let it go, or ask something back and offer three answers                               |
+| Tool          | What it does                                                                                                                                                     |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `look_at`     | The dabba, the matka, the stove, the cat, the window or the child. She is told what the player can really see                                                    |
+| `write_down`  | A fact for her notebook, shown on screen and on the last card                                                                                                    |
+| `come_closer` | One step out of the door                                                                                                                                         |
+| `speak`       | Ends her turn. She can let it go, or ask something back and offer three answers. For a note she also writes a headline, which becomes the title of the last card |
 
 - **Memory.** The server keeps the whole conversation of a game for 30 minutes. Her last three notes stay in the player's browser, and she may bring them up the next night.
 - **The code sets limits.** A thing she has looked at disappears from the tool, which stops her from repeating herself. She asks back at most twice a game, and has to speak within 5 steps or 7 seconds. A line that is much too long or in the wrong script goes back to her once with the reason.

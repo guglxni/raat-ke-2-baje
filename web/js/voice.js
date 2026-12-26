@@ -21,11 +21,11 @@ export async function loadLines(lang, texts) {
   const theirs = (await index)[lang] ?? {};
   await fetchLines(Object.fromEntries(texts.filter((t) => theirs[t]).map((t) => [t, theirs[t]])));
 }
+export const unpack = (base64) => decode(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)).buffer);
 // Adds a line that was made just now, as mp3 in base64. It can then be spoken like any other.
 export async function addLine(text, base64) {
   try {
-    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-    clips.set('live', await decode(bytes.buffer)); // one is enough, so they do not pile up
+    clips.set('live', await unpack(base64)); // one is enough, so they do not pile up
     files[text] = 'live';
   } catch (e) {
     console.warn('No voice for her answer:', e.message);

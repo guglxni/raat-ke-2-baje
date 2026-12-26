@@ -64,7 +64,7 @@ There are three endings: caught, got away with it, and the two-packet win.
 
 Pick a level on the title card. Winning one offers the next.
 
-- **Neighbours.** The cooker whistle woke three aunties, and each shouts in a different Indian language. Work out which one, and the kid hushes her in it. First you see her own script, then her words in your script, then you only hear her. Two mistakes wake Mummy.
+- **Neighbours.** The cooker whistle woke three aunties, and each shouts in a different Indian language. Work out which one, and the kid hushes her in it. First you see her own script, then her words in your script, then you only hear her. Two mistakes wake Mummy. With a Sarvam key every aunty is somebody new: get her language right and you understand her, so tell her something that sends her back to bed. She answers in her language, and then gossips about it in the building group, where the next aunty reads it.
 - **The note.** The noodles are gone. Write Mummy a note with your finger and stick it on the fridge. Own up, blame the cat, or write anything you like. If she can't read it, she asks you what it says.
 
 And three where you say or type whatever you like:
@@ -138,7 +138,7 @@ The game picks a level for your device and steps down by itself if frames are sl
 
 ### Speak your excuses
 
-Copy `.env.example` to `.env`, put your Sarvam key in it, and run `npm start`. The menu then has a switch, "Say your excuses aloud". Turn it on, allow the microphone, and when Mummy has finished asking, say one of the three excuses. The one you are saying lights up word by word, then becomes your answer. Tapping still works.
+Copy `.env.example` to `.env`, put your Sarvam key in it, and run `npm start`. The menu then has a switch, "Say your excuses aloud". Turn it on, allow the microphone, and when Mummy has finished asking, say one of the three excuses. The one you are saying lights up word by word, then becomes your answer. Tapping still works. With a key you can also type whatever you like to Mummy.
 
 The key stays in the local server, `tools/serve.mjs`. On a plain static host such as GitHub Pages there is no server to hold it, so the switch is hidden and players tap. Browsers allow the microphone only on `localhost` or over `https`, so a phone on your Wi-Fi can play but not speak.
 
@@ -191,7 +191,8 @@ npm start                        # with a key in .env, Sarvam reads the note on 
 | Saying one of the three excuses (Sarvam speech to text)             | Working with `npm start` and a key                             |
 | Saying your answer aloud in the two later levels                    | Tested with a stand-in, not with the real service              |
 | Judging how you say it (loudness, pauses, pitch)                    | Working on test audio, limits not tuned on real players        |
-| Making up your own excuse, written or spoken                        | Working with a key, speaking not yet tried by a person         |
+| Making up your own excuse, typed, written on the note or spoken     | Working with a key, speaking not yet tried by a person         |
+| Neighbours who make up their own lines, answer you and gossip       | Working with a key, no native speaker has read them            |
 | Mummy as an agent: looks round, takes notes, asks back, speaks live | Working with a key                                             |
 | Talking to Nani, the watchman and Dadi, typed or tapped             | Working with a key, scripted without one                       |
 | Talking to them out loud                                            | Tested with a stand-in for the microphone, not yet by a person |

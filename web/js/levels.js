@@ -1,4 +1,4 @@
-import { askMummy } from './answer.js';
+import { askMummy, askNeighbour } from './answer.js';
 import { TONE_SHAK } from './tone.js';
 
 // The levels after Mummy's three questions. Each one works from files alone: anything that needs a server
@@ -24,10 +24,18 @@ export function createLevels(game) {
       const p = packs[l];
       game.loadLines(l, [...p.rounds.map((r) => r.ask), p.building.sleep, p.building.what]);
     }
-    game.walkTo(3, 'window', game.L.building.goal, () => neighbours(aunties));
+    // With a server that has a key, each of them is somebody new, and is on her way while you walk. One after
+    // another, or Sarvam says that it is too much.
+    const { lang } = game,
+      about = { game: game.game, lang };
+    let last = Promise.resolve();
+    const live = aunties.map(
+      (her, nth) => (last = last.then(() => (game.canSpeak ? askNeighbour({ ...about, her, nth }) : null))),
+    );
+    game.walkTo(3, 'window', game.L.building.goal, () => neighbours(aunties, live));
     game.steps(['talk', 'talk', 'talk'], 0);
   }
-  async function neighbours(aunties) {
+  async function neighbours(aunties, live) {
     const me = game.run,
       gone = () => me !== game.run,
       { L, lang } = game,
@@ -38,15 +46,18 @@ export function createLevels(game) {
     await wait(900);
     for (const [i, l] of aunties.entries()) {
       if (gone()) return;
+      const now = await Promise.race([live[i], wait(3000)]); // null, or too late: her lines in the language pack
+      if (gone()) return;
       const her = packs[l],
-        ask = her.rounds[i].ask;
+        ask = now?.line ?? her.rounds[i].ask;
       api.her = l;
       game.steps(['talk', 'talk', 'talk'], i);
       world.kid.startle();
       world.focus(world.windowFocus, 1.3);
       // It gets harder: her own script, then her words in your script, then only her voice.
-      const clue = spelled[l]?.of === ask ? spelled[l].text : ask;
-      const voiced = game.speak([ask], 0.7) > 0 && !game.muted;
+      const clue = now?.clue ?? (spelled[l]?.of === ask ? spelled[l].text : ask);
+      const voiced =
+        (now ? now.sound && game.play(now.sound, 0.7) : game.speak([ask], 0.7)) > 0 && !game.muted;
       game.say('out', [ask, clue, voiced ? '…' : ask][i], i ? 'sharp' : '');
       await wait(900); // you may answer before she finishes
       if (gone()) return;
@@ -57,8 +68,14 @@ export function createLevels(game) {
       );
       if (gone()) return;
       game.hushVoice();
-      const right = pick?.story === l,
-        answer = right ? her.building.sleep : her.building.what;
+      const right = pick?.story === l;
+      if (right && now) {
+        await chatWith(l, now, pick, gone);
+        if (gone()) return;
+        if (game.shak >= game.LIMIT) return game.lose(gone, L.building.end.lose);
+        continue;
+      }
+      const answer = right ? her.building.sleep : her.building.what;
       if (pick) {
         world.kid.S.mood = 'talk';
         world.focus(world.kidFocus(), 1.4);
@@ -81,6 +98,55 @@ export function createLevels(game) {
     }
     world.kid.S.mood = 'calm';
     return game.win(false, gone, L.building.end.win);
+  }
+
+  // You know her language now, so you understand her. Tell her something that sends her back to bed.
+  async function chatWith(her, { line, meaning, answers }, guess, gone) {
+    const { L } = game;
+    game.setShak(game.shak - 4 + toneOf(guess), true);
+    game.say('out', line, '', `${L.langs[her]}: ${meaning}`);
+    await wait(900);
+    if (gone()) return;
+    const pick = await game.askExcuse(
+      answers.map((say) => ({ story: 'own', icon: 'talk', say })),
+      L.talk.answer,
+      true,
+    );
+    if (gone()) return;
+    let hers = null;
+    if (pick) {
+      world.kid.S.mood = 'talk';
+      world.focus(world.kidFocus(), 1.4);
+      game.say('me', pick.say);
+      [hers] = await Promise.all([askNeighbour({ game: game.game, her, text: pick.say }), wait(1500)]);
+      if (gone()) return;
+      world.kid.S.mood = 'scared';
+    }
+    world.focus(world.windowFocus, 1.3);
+    // If she can't answer after all, she takes your word for it. Silence is no answer.
+    const shak = hers?.shak ?? (pick ? -4 : 12),
+      calm = shak <= 0,
+      own = packs[her].building,
+      reply = hers?.line ?? (calm ? own.sleep : own.what),
+      means = `${L.langs[her]}: ${hers?.meaning ?? (calm ? L.building.sleep : L.building.what)}`;
+    game.setShak(game.shak + shak + toneOf(pick), true);
+    if (!calm) sfx.sting();
+    game.note(calm ? 'talk' : 'quiet', pick?.say ?? '…', means);
+    game.say('out', reply, calm ? '' : 'sharp', means);
+    if (hers?.sound) await wait(Math.max(game.play(hers.sound, 0.7) + 250, 1500 + means.length * 45));
+    else await game.heard(reply + means, [reply], 0.7);
+    if (gone()) return;
+    game.hush();
+    if (hers?.post) {
+      const group = game.watchHer(Promise.resolve(), gone);
+      group.onStep({ post: hers.post });
+      await group.done();
+      if (gone()) return;
+      await wait(hers.post.length * 25); // the next aunty reads it as well
+      if (gone()) return;
+      game.closeMind();
+    }
+    game.setClock(game.minute + 3);
   }
 
   // ---------- 3: the note on the fridge ----------
@@ -193,9 +259,10 @@ export function createLevels(game) {
     if (gone()) return;
     game.setClock(game.minute + 7);
     game.hush();
-    if (game.shak >= game.LIMIT) return game.lose(gone, C.end.lose);
+    const titled = ([title, text]) => [hers?.headline ?? title, text];
+    if (game.shak >= game.LIMIT) return game.lose(gone, titled(C.end.lose));
     const truth = note.story === 'truth';
-    return game.win(truth, gone, truth ? C.end.truth : C.end.win);
+    return game.win(truth, gone, titled(truth ? C.end.truth : C.end.win));
   }
   const api = { building, chit, her: null };
   return api;

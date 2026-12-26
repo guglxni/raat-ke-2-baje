@@ -150,8 +150,8 @@ const games = async (asked) => {
   works = false;
   assert.equal((await post(q, { text: 'hi' })).status, 502, 'then the script goes on');
   works = true;
-  for (let i = 0; i < 8; i++) assert.equal((await post('', { who: 'dadi', lang: 'en' })).status, 200);
-  assert.equal((await post('', { who: 'dadi', lang: 'en' })).status, 429, 'nine talks a day');
+  for (let i = 0; i < 11; i++) assert.equal((await post('', { who: 'dadi', lang: 'en' })).status, 200);
+  assert.equal((await post('', { who: 'dadi', lang: 'en' })).status, 429, 'twelve talks a day');
   server.close();
   server.closeAllConnections();
 }

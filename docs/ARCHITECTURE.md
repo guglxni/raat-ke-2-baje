@@ -55,12 +55,16 @@ Each game has a run number. Every step checks that its run is still the current 
 
 `levels.js` holds the neighbours and the note. `main.js` gives it the shared tools: bubbles, the match, the meter, walking to a ring and the endings. A new level is one more function there, a name in `levels.names` and a line in `LEVELS` in `main.js`.
 
-| Level      | Event                          | Change           |
-| ---------- | ------------------------------ | ---------------- |
-| Neighbours | Right language                 | 4 less           |
-| Neighbours | Wrong language, or no answer   | 32               |
-| The note   | What it says                   | Its `shak` value |
-| The note   | Not telling Mummy what it says | 70               |
+| Level      | Event                                          | Change           |
+| ---------- | ---------------------------------------------- | ---------------- |
+| Neighbours | Right language                                 | 4 less           |
+| Neighbours | Wrong language, or no answer                   | 32               |
+| Neighbours | With a key: what she loves                     | 10 less          |
+| Neighbours | With a key: any friendly excuse                | 4 less           |
+| Neighbours | With a key: no real answer                     | 12               |
+| Neighbours | With a key: another story than the group knows | 12 more          |
+| The note   | What it says                                   | Its `shak` value |
+| The note   | Not telling Mummy what it says                 | 70               |
 
 ## The conversations
 

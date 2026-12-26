@@ -81,7 +81,7 @@ let L = packs.hi,
   said = [],
   past = [], // what the player has said in this game
   used = [], // and what Mummy made up about it
-  facts = [], // her notebook
+  facts = [], // her notebook, or what the neighbours wrote in the group
   asked = 0, // questions of her own
   game = '', // a random name, so that she remembers this one
   remarked = new Set(), // tones Mummy has already commented on in this game
@@ -331,20 +331,24 @@ function askExcuse(list, label = L.ui.answer, ownWords = false) {
       likely = null, // the last good guess in this sentence
       words = '', // everything heard, for an excuse of the player's own
       before = '', // sentences already finished: some excuses have two, with a breath between
+      burning = [], // the match
       over = false;
     const finish = (e) => {
         if (over) return;
         over = true;
         timers.forEach(clearTimeout);
+        burning.forEach((b) => (b.onfinish = null));
         ear?.stop();
         toneHeard?.(false);
         if (speaking) quieten(false);
         removeEventListener('keydown', key);
-        $('excuses').hidden = true;
+        $('ownWords').onsubmit = $('ownInput').onfocus = $('ownInput').onblur = null;
+        $('ownInput').blur();
+        $('ownWords').hidden = $('excuses').hidden = true;
         done(e);
       },
       key = (ev) => {
-        const e = order[+ev.key - 1];
+        const e = ev.target !== $('ownInput') && order[+ev.key - 1];
         if (e) finish(e);
       };
     box.replaceChildren(
@@ -372,6 +376,20 @@ function askExcuse(list, label = L.ui.answer, ownWords = false) {
     addEventListener('keydown', key);
     $('answerLabel').textContent = label;
     $('heard').hidden = true;
+    // Somebody who can answer anything is there: you may type it as well.
+    $('ownWords').hidden = !(ownWords && canSpeak);
+    $('ownInput').value = '';
+    $('ownInput').placeholder = L.talk.type;
+    $('ownInput').setAttribute('aria-label', L.talk.type);
+    $('ownSend').textContent = L.talk.send;
+    $('ownWords').onsubmit = (ev) => {
+      ev.preventDefault();
+      const say = $('ownInput').value.trim();
+      if (say) finish({ story: 'own', say });
+    };
+    // The match waits for somebody who is typing.
+    $('ownInput').onfocus = () => burning.forEach((b) => b.pause());
+    $('ownInput').onblur = () => over || burning.forEach((b) => b.play());
     $('excuses').className = '';
     $('excuses').hidden = false;
     const [stick, flame] = $('match').children;
@@ -439,9 +457,12 @@ function askExcuse(list, label = L.ui.answer, ownWords = false) {
     };
     const light = (ms) => {
       const burn = { duration: ms, fill: 'forwards' };
-      stick.animate([{ width: '0%' }, { width: '100%' }], burn);
-      flame.animate([{ right: '-10px' }, { right: 'calc(100% - 10px)' }], burn);
-      timers.push(setTimeout(burnt, ms, performance.now() + ms + GRACE_MS));
+      burning = [
+        stick.animate([{ width: '0%' }, { width: '100%' }], burn),
+        flame.animate([{ right: '-10px' }, { right: 'calc(100% - 10px)' }], burn),
+      ];
+      burning[0].onfinish = () => burnt(performance.now() + GRACE_MS);
+      if (document.activeElement === $('ownInput')) burning.forEach((b) => b.pause());
     };
     const burnt = (last) => {
       if (ear?.busy() && performance.now() < last) return timers.push(setTimeout(burnt, 100, last));
@@ -487,10 +508,12 @@ function watchHer(after, gone) {
       b.innerHTML = icon('steps');
       b.append(L.mind.closer);
     } else {
-      facts.push(step.fact);
-      b.innerHTML = icon('chit');
-      b.append(step.fact);
+      const text = step.fact ?? step.post;
+      facts.push(text);
+      b.innerHTML = icon(step.fact ? 'chit' : 'talk');
+      b.append(text);
     }
+    $('mind').firstElementChild.textContent = step.post ? L.building.group : L.mind.title;
     $('mind').hidden = false;
     $('mind').lastElementChild.append(b);
     sfx.pop();
@@ -674,8 +697,10 @@ async function lose(gone, words = L.end.lose) {
 // A level that is won offers the next one.
 function finish(kind, words) {
   closeMic();
-  if (facts.length) said.push(['chit', L.mind.title, facts.join(' · ')]);
-  keepNotebook(lang, facts);
+  // Mummy is in the building group too, so she may bring up what the neighbours wrote.
+  const group = LEVELS[level].pack === 'building' && L.building.group;
+  if (facts.length) said.push(['chit', group || L.mind.title, facts.join(' · ')]);
+  keepNotebook(lang, group ? facts.map((f) => `${group}: ${f}`) : facts);
   played = level;
   const next = kind !== 'lose' && level + 1 < L.levels.names.length;
   if (next) level++;

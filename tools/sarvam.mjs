@@ -27,13 +27,20 @@ const setting = (name, lang) => process.env[`${name}_${lang.toUpperCase()}`] || 
 async function post(path, body, ms, call) {
   const key = process.env.SARVAM_API_KEY;
   if (!key) return null;
-  try {
-    const res = await call(SARVAM + path, {
+  const signal = AbortSignal.timeout(ms);
+  const send = () =>
+    call(SARVAM + path, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'api-subscription-key': key },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(ms),
+      signal,
     });
+  try {
+    let res = await send();
+    if (res.status === 429 && ms > 2000) {
+      await new Promise((r) => setTimeout(r, 500)); // too many at once, which is usually over in a moment
+      res = await send();
+    }
     if (res.ok) return res;
     // What Sarvam objects to, never what the player said.
     console.warn(`Sarvam said ${res.status} to ${path}`);

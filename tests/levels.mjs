@@ -4,6 +4,7 @@ import { chromium } from 'playwright';
 import { makeClues } from '../tools/clues.mjs';
 import { createListener } from '../tools/listen.mjs';
 import { answer, investigate, judge } from '../tools/mummy.mjs';
+import { AUNTIES, respond, wake, weigh } from '../tools/neighbours.mjs';
 import { readNote, written } from '../tools/note.mjs';
 import { createPlayers } from '../tools/players.mjs';
 import { respell } from '../tools/script.mjs';
@@ -88,7 +89,7 @@ const call = async (to, { headers, body }) => {
     return tools(
       looks && !seen
         ? ['look_at', { thing: looks.function.parameters.properties.thing.enum[0] }]
-        : ['speak', { line: mind.says }],
+        : ['speak', { line: mind.says, headline: mind.headline }],
     );
   }
   const text = asked.messages?.[0].content[0].type === 'image_url' ? mind.reads : mind.says;
@@ -183,6 +184,54 @@ assert.equal(await answer({ ...said, verdict }, ai), null, 'an answer in English
     null,
   );
 }
+// The neighbours. This stand-in writes whatever script it is asked for.
+{
+  const asked = [];
+  let yes = [];
+  const say = { Tamil: 'என்ன சத்தம்?', Hindi: 'ये आवाज़ कैसी?' };
+  const call = async (to, { body }) => {
+    const q = JSON.parse(body);
+    asked.push(q);
+    if (q.questions)
+      return Response.json({
+        answers: Object.fromEntries(
+          Object.keys(q.questions).map((k) => [k, { noul: yes.includes(k) ? 0.9 : 0.1 }]),
+        ),
+      });
+    if (q.tools) {
+      const { name, parameters } = q.tools[0].function;
+      const text = name === 'child_says' ? say.Hindi : say.Tamil;
+      const keys = Object.keys(parameters.properties);
+      return tools([name, Object.fromEntries(keys.map((k, i) => [k, text + '!'.repeat(i)]))]);
+    }
+    const content = q.messages[0].content.startsWith('Translate') ? say.Hindi : say.Tamil;
+    return Response.json({ choices: [{ message: { content } }] });
+  };
+  const g = { lang: 'hi', group: [], told: [], aunties: {}, cast: AUNTIES };
+  const up = await wake(g, 'ta', { call });
+  assert.deepEqual([up.line, up.meaning, up.answers.length], [say.Tamil, say.Hindi, 3]);
+  const costs = async (...what) => {
+    yes = what;
+    const { kind, changed, shak } = await weigh(g, 'ta', 'हाँ', { call });
+    return [kind, changed, shak];
+  };
+  assert.deepEqual(await costs('fine', 'sweet'), ['sweet', false, -10], 'what she loves is best');
+  assert.deepEqual(await costs('fine', 'changed'), ['fine', false, -4], 'nobody has gossiped yet');
+  assert.deepEqual(await costs(), ['poor', false, 12]);
+  assert.deepEqual(await costs('fine', 'sweet', 'wake'), ['wake', false, 45]);
+  const hers = await respond(g, 'ta', 'भूत था', { kind: 'fine' }, { call });
+  assert.deepEqual([hers.line, await hers.yours], [say.Tamil, [say.Hindi, say.Hindi]]);
+  assert.equal(g.group.length, 1);
+  g.told.push('भूत था');
+  assert.deepEqual(await costs('fine', 'changed'), ['fine', true, 8], 'the group knows another story');
+  await wake(g, 'ta', { call });
+  await respond(g, 'ta', 'बिल्ली थी', { kind: 'fine', changed: true }, { call });
+  assert.ok(
+    asked.some((q) => q.messages?.at(-1).content.includes(g.group[0])),
+    'the next aunty reads the group',
+  );
+  assert.equal(await wake(g, 'ta', { call: async () => new Response('', { status: 503 }) }), null);
+}
 assert.ok(written('noodles ਖਾਧੇ', 'pa'));
 assert.ok(!written('నోటిలో', 'kn'), 'the script of a neighbour');
 
@@ -195,6 +244,17 @@ const { server, url } = await serve(
 );
 const post = (origin, body) =>
   fetch(`${url}/api/mummy`, { method: 'POST', headers: { origin }, body: JSON.stringify(body) });
+for (const body of [{ her: 'constructor' }, { lang: 'hi', her: 'hi' }, { her: 'ta', text: 'no game' }])
+  assert.equal(
+    (
+      await fetch(`${url}/api/neighbour`, {
+        method: 'POST',
+        headers: { origin: url },
+        body: JSON.stringify(body),
+      })
+    ).status,
+    400,
+  );
 sent.length = 0;
 assert.equal((await post('http://example.com', {})).status, 403, 'other sites are refused');
 assert.equal((await post(url, { image: 'http://example.com/a.jpg', lang: 'hi' })).status, 400);
@@ -211,13 +271,14 @@ const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 });
 const slow = { timeout: 40_000 };
-async function open(lang, level, spoken) {
+async function open(lang, level, spoken, live) {
   const page = await browser.newPage({ viewport: { width: 360, height: 700 } });
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && page.errors.push(m.text()));
   await page.route('**/clues.json', (r) => r.fulfill({ json: clues }));
   if (spoken) await microphone(page);
+  if (live) await page.route('**/api/neighbour', live);
   await page.goto(`${url}/?q=0`);
   await page.waitForFunction(() => window.game?.state === 'menu', null, slow);
   await page.click(`[data-l=${lang}]`);
@@ -330,6 +391,44 @@ async function neighbours(lang, right, spoken = false) {
   await page.close();
   console.log(`ok   neighbours, ${lang}, ${spoken ? 'spoken, ' : ''}${right ? 'win' : 'lose'}`);
 }
+// With a server that has a key the aunties are live. One gets a tapped answer, one a typed one, and one says nothing back.
+async function gossip(lang) {
+  let answered = 0;
+  const page = await open(lang, 2, false, (r) => {
+    const { text, nth } = r.request().postDataJSON();
+    if (text === undefined)
+      return r.fulfill({
+        json: { line: `LINE ${nth}`, meaning: `MEANING ${nth}`, answers: ['One', 'Two', 'Three'] },
+      });
+    if (answered === 2) return r.fulfill({ json: { kind: 'fine', shak: -4 } }); // she has lost her tongue
+    return r.fulfill({ json: { shak: -4, line: 'REPLY', meaning: 'BACK', post: `POST ${answered++}` } });
+  });
+  for (let i = 0; i < 3; i++) {
+    await page.waitForSelector('#excuses:not([hidden])', slow);
+    const her = await page.evaluate(() => window.game.her);
+    await page.evaluate((s) => document.querySelector(`#buttons [data-s=${s}]`).click(), her);
+    await page.waitForSelector('#buttons [data-s=own]', slow);
+    await fits(page, 'her question');
+    assert.match(await page.textContent('#bubble small'), /MEANING/, 'now you understand her');
+    if (i === 1) {
+      await page.fill('#ownInput', 'A ghost did it');
+      await page.press('#ownInput', 'Enter');
+    } else await page.evaluate(() => document.querySelector('#buttons button').click());
+    if (i < 2)
+      await page.waitForFunction(
+        (words) => words.every((w) => document.querySelector('#mind:not([hidden])')?.textContent.includes(w)),
+        [packs[lang].building.group, `POST ${i}`],
+        slow,
+      );
+  }
+  await ending(page, 'win');
+  const recap = await page.textContent('#recap');
+  assert.ok(recap.includes('A ghost did it') && recap.includes('POST 0 · POST 1'));
+  const kept = await page.evaluate(() => localStorage.getItem('mummyNotebook'));
+  assert.ok(kept.includes('POST 1'), 'Mummy reads the group as well');
+  await page.close();
+  console.log(`ok   neighbours, ${lang}, live`);
+}
 // `mind` is what the stand-in reads and says. `recap` is what the ending must then show.
 async function fridge(lang, mind, pick, kind, recap) {
   const name = packs.en.langs[lang];
@@ -353,6 +452,7 @@ async function fridge(lang, mind, pick, kind, recap) {
   await ending(page, kind);
   assert.ok(await page.isVisible('#picture'), 'the ending shows your note');
   if (recap) assert.equal(await page.textContent('#recap li'), recap);
+  if (mind.headline) assert.equal(await page.textContent('#card h1'), mind.headline);
   const mine = sent.findLast((c) => c.body.images && c.body.state.includes(`in ${name},`));
   assert.match(mine.body.images[0], /^data:image\/jpeg;base64,/);
   await page.close();
@@ -365,12 +465,18 @@ try {
         () => neighbours('hi', true),
         () => neighbours('en', false),
         () => neighbours('kn', true, true),
+        () => gossip('hi'),
         () => fridge('ta', { looks: looks('truth', 0.9) }, null, 'truth'),
         () => fridge('ml', {}, 'cat', 'lose'),
         () =>
           fridge(
             'hi',
-            { reads: 'Modi', looks: looks('cat', 0.9), says: 'अच्छा, बर्तन कौन धोएगा?' },
+            {
+              reads: 'Modi',
+              looks: looks('cat', 0.9),
+              says: 'अच्छा, बर्तन कौन धोएगा?',
+              headline: 'नूडल्स लापता!',
+            },
             null,
             'win',
             'Modiअच्छा, बर्तन कौन धोएगा?',

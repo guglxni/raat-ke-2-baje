@@ -9,6 +9,7 @@ import { createListener } from './listen.mjs';
 import { createPlayers } from './players.mjs';
 import { createSignIn } from './signin.mjs';
 import { handleMummy } from './mummy.mjs';
+import { handleNeighbour } from './neighbours.mjs';
 import { createTalks } from './talk.mjs';
 
 const ROOT = fileURLToPath(new URL('../web', import.meta.url));
@@ -37,6 +38,7 @@ export function serve(
       const path = decodeURIComponent(url.pathname);
       if (path.startsWith('/api/auth/') && signIn) return await signIn.handle(req, res);
       if (path === '/api/mummy') return await handleMummy(req, res, listener.players, ai);
+      if (path === '/api/neighbour') return await handleNeighbour(req, res, listener.players, ai);
       if (path === '/api/talk' || path === '/api/talk/voice') return await talks.handle(req, res, url);
       if (path === '/listen') return await listener.clip(req, res);
       if (path === '/speech.json')

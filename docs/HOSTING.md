@@ -59,6 +59,6 @@ Git ignores `*.db`. These are people's addresses, so delete your copy when you a
 - Every player gets `TURNS_A_DAY` speaking turns. A turn is 15 minutes with up to 6 minutes of sound, which is a few games. After that they tap.
 - Sarvam reads up to `NOTES_A_DAY` notes a day for all players together, and 20 for one player. After that Mummy asks what the note says.
 - Mummy makes up at most `REPLIES_A_DAY` answers a day for all players together, and 60 for one player. After that she uses her script. 500 cost about 100 to 150 rupees.
-- `TALKS_A_DAY` is how many conversations with Nani, the watchman and Dadi can start in a day, for all players together. It is 60 unless you set it, and one player gets nine. One conversation uses roughly ₹1 to ₹1.50 of Sarvam credits, going by our tests, so 60 are about ₹60 to ₹90 a day. After that these levels go on with written answers to tap.
+- `TALKS_A_DAY` is how many conversations with Nani, the watchman and Dadi, and games with the neighbours, can start in a day, for all players together. It is 60 unless you set it, and one player gets twelve. One conversation uses roughly ₹1 to ₹1.50 of Sarvam credits, going by our tests, so 60 are about ₹60 to ₹90 a day. After that these levels go on with written answers to tap.
 - One address can make 150 requests a minute, and one answer can be 25 seconds.
 - Other websites are turned away. A program can pretend to be our page, so the daily limit is the one that counts.
