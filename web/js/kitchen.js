@@ -32,6 +32,7 @@ import { createKid } from './kid.js';
 import { createMummy } from './mummy.js';
 import { createCat } from './cat.js';
 import { ROOMS } from './rooms.js';
+import { createPerson } from './people.js';
 
 // dabba, matka, stove, window, fridge, then the phone, the watchman and Dadi's bed in their own rooms
 export const STATIONS = [
@@ -211,6 +212,19 @@ export async function createScene(canvas) {
     -3.13,
     false,
   );
+  // The neighbours: flat enough to stand between the night and the iron bars. They rise from behind the sill.
+  const aunties = [
+    { skin: '#b97a4c', cloth: '#a63a63', trim: '#e0a63a', hair: '#2a1c18', bindi: true },
+    { skin: '#c08a5e', cloth: '#2c6b57', trim: '#e8743b', hair: '#8f8f90', glasses: true },
+    { skin: '#9c6238', cloth: '#d08a2e', trim: '#7c2f5a', hair: '#1c1512', bindi: true },
+  ].map((look) => {
+    const her = createPerson(indoors, { ...look, bun: true, sari: true, bust: true });
+    her.root.position.set(0.85, 0.2, -3.09);
+    her.root.scale.set(1.15, 1.15, 0.2);
+    her.root.visible = false;
+    her.up = 0;
+    return her;
+  });
   mesh(cyl(0.014, 0.014, 2.1, 10), PAINT.brass, 0.95, 2.6, -2.88).rotation.z = Math.PI / 2;
   const cloth = std('#fff', { map: curtain(), side: 2, roughness: 0.95 }),
     drapes = [0.12, 1.78].map((x) => mesh(new THREE.PlaneGeometry(0.42, 1.42, 18, 8), cloth, x, 1.89, -2.87)),
@@ -623,6 +637,7 @@ export async function createScene(canvas) {
     drop = null;
   function reset() {
     pos.copy(START);
+    S.aunty = null;
     if (here) {
       Object.assign(here.who.S, { talk: 0, sleepy: 0, cross: 0 });
       here.ring?.(false);
@@ -780,6 +795,13 @@ export async function createScene(canvas) {
     if (lit) flames.forEach((f, i) => (f.scale.y = 1 + Math.sin(t * 24 + i * 2) * 0.3));
     gas.intensity = here ? here.lamp.power : lit ? 3 + Math.sin(t * 20) * 0.3 : 0;
     here?.who.step(dt, t);
+    for (const her of aunties) {
+      her.up = damp(her.up, her === S.aunty ? 1 : 0, 9, dt);
+      her.root.visible = her.up > 0.02;
+      if (!her.root.visible) continue;
+      her.root.position.y = 0.2 + her.up;
+      her.step(dt, t);
+    }
     here?.step(dt, t);
     S.whistle = Math.max(0, S.whistle - dt);
     weight.position.y = weightY + (S.whistle ? Math.abs(Math.sin(t * 38)) * 0.03 : 0);
@@ -934,6 +956,11 @@ export async function createScene(canvas) {
         tapMark.material.opacity = 0.9;
       }
     },
+    // Which neighbour is at the window (null for nobody), for how long she talks, and how cross she is.
+    aunty(i, talk = 0, cross = 0) {
+      S.aunty = aunties[i];
+      if (S.aunty) Object.assign(S.aunty.S, { talk, cross });
+    },
     mark(i) {
       ring.visible = i != null;
       if (i != null) ring.position.copy(STATIONS[i]);
@@ -1010,8 +1037,8 @@ export async function createScene(canvas) {
     headPoint: () => V(pos.x, 1.3, pos.z),
     kidFocus: () => V(pos.x, 0.8, pos.z),
     doorFocus: V(-2.7, 1.2, 1.1),
-    windowPoint: V(0.95, 2.2, -3),
-    windowFocus: V(0.95, 1.7, -2.6),
+    windowPoint: V(0.95, 2.6, -3),
+    windowFocus: V(0.95, 2.9, -2.6),
     fridgeFocus: V(2.1, 1.2, -2.4),
   };
 }

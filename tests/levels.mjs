@@ -223,7 +223,11 @@ assert.equal(await answer({ ...said, verdict }, ai), null, 'an answer in English
   assert.deepEqual([hers.line, await hers.yours], [say.Tamil, [say.Hindi, say.Hindi]]);
   assert.equal(g.group.length, 1);
   g.told.push('भूत था');
-  assert.deepEqual(await costs('fine', 'changed'), ['fine', true, 8], 'the group knows another story');
+  assert.deepEqual(
+    await costs('fine', 'excuse', 'changed'),
+    ['fine', true, 8],
+    'the group knows another story',
+  );
   await wake(g, 'ta', { call });
   await respond(g, 'ta', 'बिल्ली थी', { kind: 'fine', changed: true }, { call });
   assert.ok(
@@ -387,6 +391,10 @@ async function neighbours(lang, right, spoken = false) {
     await fits(page, 'your answer');
   }
   await ending(page, right ? 'win' : 'lose');
+  // Each neighbour's scene says who she was, what she meant and how it went.
+  const scenes = await page.$$eval('#recap .scene', (s) => s.map((x) => x.textContent));
+  assert.equal(scenes.length, right ? 3 : 2);
+  assert.ok(scenes[1].includes(packs[lang].rounds[1].ask) && !/[{}]|undefined/.test(scenes.join()));
   if (right) assert.equal(await page.textContent('#go'), packs[lang].levels.next);
   await page.close();
   console.log(`ok   neighbours, ${lang}, ${spoken ? 'spoken, ' : ''}${right ? 'win' : 'lose'}`);
@@ -398,7 +406,12 @@ async function gossip(lang) {
     const { text, nth } = r.request().postDataJSON();
     if (text === undefined)
       return r.fulfill({
-        json: { line: `LINE ${nth}`, meaning: `MEANING ${nth}`, answers: ['One', 'Two', 'Three'] },
+        json: {
+          id: 'cook',
+          line: `LINE ${nth}`,
+          meaning: `MEANING ${nth}`,
+          answers: ['One', 'Two', 'Three'],
+        },
       });
     if (answered === 2) return r.fulfill({ json: { kind: 'fine', shak: -4 } }); // she has lost her tongue
     return r.fulfill({ json: { shak: -4, line: 'REPLY', meaning: 'BACK', post: `POST ${answered++}` } });
@@ -409,7 +422,7 @@ async function gossip(lang) {
     await page.evaluate((s) => document.querySelector(`#buttons [data-s=${s}]`).click(), her);
     await page.waitForSelector('#buttons [data-s=own]', slow);
     await fits(page, 'her question');
-    assert.match(await page.textContent('#bubble small'), /MEANING/, 'now you understand her');
+    assert.match(await page.textContent('#bubble p'), /MEANING/, 'now you understand her');
     if (i === 1) {
       await page.fill('#ownInput', 'A ghost did it');
       await page.press('#ownInput', 'Enter');
@@ -423,7 +436,7 @@ async function gossip(lang) {
   }
   await ending(page, 'win');
   const recap = await page.textContent('#recap');
-  assert.ok(recap.includes('A ghost did it') && recap.includes('POST 0 · POST 1'));
+  assert.ok(recap.includes('A ghost did it') && recap.includes('POST 0') && recap.includes('MEANING 1'));
   const kept = await page.evaluate(() => localStorage.getItem('mummyNotebook'));
   assert.ok(kept.includes('POST 1'), 'Mummy reads the group as well');
   await page.close();

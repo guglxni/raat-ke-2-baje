@@ -153,7 +153,9 @@ function card(kind, title, text, button) {
   $('recap').hidden = !kind;
   $('picture').hidden = !(kind && $('picture').getAttribute('src'));
   $('recap').replaceChildren(
-    ...(kind ? said : []).map(([s, a, b], i) => {
+    ...(kind ? said : []).map((part, i) => {
+      if (part.lines) return scene(part, i);
+      const [s, a, b] = part;
       const li = document.createElement('li'),
         d = document.createElement('div'),
         me = document.createElement('b'),
@@ -171,6 +173,27 @@ function card(kind, title, text, button) {
   c.scrollTop = 0;
   $('hud').hidden = true;
   fitCard();
+}
+// A little scene for the last card: whom you met, who said what, and how it ended.
+function scene({ title, lines, good, end }, i) {
+  const li = document.createElement('li'),
+    add = (tag, text, to = li) => {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      to.append(el);
+      return el;
+    };
+  li.className = 'scene';
+  li.style.animationDelay = 0.45 + i * 0.16 + 's';
+  add('b', title);
+  for (const [who, text] of lines) {
+    const p = add('p', '');
+    p.className = who === L.ui.you ? 'mine' : '';
+    add('small', who, p);
+    p.append(text);
+  }
+  add('em', end).className = good ? 'good' : '';
+  return li;
 }
 function fitCard() {
   if ($('card').hidden) return;
@@ -195,8 +218,9 @@ const burst = () => {
   }
   return `polygon(${p})`;
 };
-// `sub` is a smaller second line: what a neighbour's words mean in your language.
-function say(who, text, mood = '', sub = '') {
+// `sub` is a smaller second line: what the kid said in another language. `name` stands above the words, and `end`
+// ({ text, good }) below them: how a neighbour took your answer.
+function say(who, text, mood = '', { sub, name, end } = {}) {
   const b = $('bubble'),
     p = b.firstElementChild;
   b.hidden = true;
@@ -213,8 +237,15 @@ function say(who, text, mood = '', sub = '') {
     s.textContent = sub;
     p.append(s);
   }
+  if (end) {
+    const e = document.createElement('em');
+    e.textContent = end.text;
+    e.className = end.good ? 'good' : '';
+    p.append(e);
+  }
+  p.dataset.name = name ?? '';
   b.style.setProperty('--burst', burst());
-  b.className = `${who} ${mood}`;
+  b.className = `${who} ${mood} ${who === 'out' && text.length > 70 ? 'long' : ''}`; // she must not hide behind her words
   b.hidden = false;
   anchor = who;
   place();
@@ -512,6 +543,7 @@ function watchHer(after, gone) {
       facts.push(text);
       b.innerHTML = icon(step.fact ? 'chit' : 'talk');
       b.append(text);
+      if (step.reads) $('mind').lastElementChild.dataset.reads = step.reads;
     }
     $('mind').firstElementChild.textContent = step.post ? L.building.group : L.mind.title;
     $('mind').hidden = false;
@@ -524,6 +556,7 @@ function watchHer(after, gone) {
 function closeMind() {
   $('mind').hidden = true;
   $('mind').lastElementChild.replaceChildren();
+  delete $('mind').lastElementChild.dataset.reads;
 }
 // What happens after an excuse: she thinks, looks round, and answers. Resolves to three answers for the player to
 // choose from when she asks something back. `extra` is the answer to that, and costs half.
@@ -699,7 +732,7 @@ function finish(kind, words) {
   closeMic();
   // Mummy is in the building group too, so she may bring up what the neighbours wrote.
   const group = LEVELS[level].pack === 'building' && L.building.group;
-  if (facts.length) said.push(['chit', group || L.mind.title, facts.join(' · ')]);
+  if (facts.length && !group) said.push(['chit', L.mind.title, facts.join(' · ')]);
   keepNotebook(lang, group ? facts.map((f) => `${group}: ${f}`) : facts);
   played = level;
   const next = kind !== 'lose' && level + 1 < L.levels.names.length;
@@ -811,7 +844,7 @@ const tools = {
   win,
   lose,
   LIMIT,
-  note: (...line) => said.push(line),
+  note: (...line) => said.push(line[0].lines ? line[0] : line), // a line, or a scene as an object
   watchHer,
   closeMind,
   get game() {

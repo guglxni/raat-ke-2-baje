@@ -457,6 +457,13 @@ svg .thick {
   line-height: 1.3;
   padding: 3px 0;
 }
+#mind [data-reads]::after {
+  content: attr(data-reads);
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  opacity: 0.7;
+}
 #mind svg {
   flex: none;
   width: 22px;
@@ -501,6 +508,26 @@ svg .thick {
   line-height: 1.25;
   opacity: 0.75;
 }
+/* who is speaking, and how she took your answer */
+#bubble [data-name]:not([data-name=''])::before {
+  content: attr(data-name);
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+  color: var(--razai);
+}
+#bubble em {
+  display: block;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed #0003;
+  font-style: normal;
+  font-size: 15px;
+  color: #a8321a;
+}
+#bubble .good {
+  color: #17683f;
+}
 #bubble.me {
   transform-origin: 50% 110%;
 }
@@ -518,6 +545,9 @@ svg .thick {
 }
 #bubble.sharp p {
   font-size: 23px;
+}
+#bubble.long p {
+  font-size: 17px;
 }
 #bubble.shout {
   animation:
@@ -869,6 +899,36 @@ svg .thick {
 #recap i {
   font-style: normal;
   color: var(--bulb);
+}
+/* one neighbour: who she was, who said what, and how it ended */
+#recap .scene {
+  display: block;
+  padding: 11px 14px 12px;
+  border-radius: 14px;
+  background: #1a4a50;
+}
+#recap .scene > b {
+  margin-bottom: 7px;
+}
+#recap .scene p {
+  margin: 0 0 7px;
+  color: var(--bulb);
+}
+#recap .scene .mine {
+  color: #fff;
+}
+#recap .scene small {
+  display: block;
+  font-size: 12px;
+  opacity: 0.75;
+}
+#recap em {
+  font-style: normal;
+  font-weight: 600;
+  color: #ff9d73;
+}
+#recap .good {
+  color: #8fe3b0;
 }
 #picture {
   display: block;

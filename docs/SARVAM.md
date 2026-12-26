@@ -74,13 +74,15 @@ No native reader has checked the clues yet.
 `tools/neighbours.mjs` draws three of six aunties for every game: a gossip, a retired headmistress, the best cook in the building, one who is afraid of ghosts, one who lives for TV serials, and one on a diet. Each calls out something new in her own language, in a live voice. Once you have named her language you see what it means, and you can tap one of three answers, type or speak.
 
 - **She understands you, and you understand her, across two languages.** The player answers in their language, she replies in hers, and a second call translates for the bubble. Asked for both at once, the model mixed the languages up. [Sarvam's translation service](https://docs.sarvam.ai/api-reference/text/translate-text) took 0.9 to 2.5 seconds in our tries where the conversation model takes about 0.4, so the game uses the model.
-- **Each of them wants something.** Her first words hint at it. Praise the cook's dal and she goes back to bed happy.
+- **Each of them wants something.** Her first words hint at it, and once you have named her language her name tag says what she is like. Praise the cook's dal and she goes back to bed happy.
+- **She hears you in her own language.** The player's words are translated for her first. Given a second language, she often missed the point.
+- **The answers to tap only use what you have heard.** Told about a lemon under her pillow, the model wrote answers about a lemon nobody had mentioned.
 - **They talk to each other.** After each answer she posts in the building group, in her own language. The next aunty has read it, so a ghost on the stairs comes back to you from another window. If your story has changed, she notices, and it costs 12 more.
 - **Mummy is in that group too.** The posts go into her notebook, and she may bring them up in the next game.
 - **The code keeps the score**, from yes/no questions to Prism, as it does for Mummy.
 - **If a step fails or takes too long, the scripted line plays.** A game counts as one conversation in `TALKS_A_DAY`.
 
-**Tried on 26 December 2026** with the real service, for players of six languages and aunties of all 11. An answer took about 1.3 seconds before her voice. No native speaker has read what they say, and translations are sometimes odd. A game makes about 18 calls to the model, and Sarvam refused some when several games ran at once in a test, so the server tries such a call once more.
+**Tried on 26 December 2026** with the real service, for players of six languages and aunties of all 11. An answer took about 1.3 seconds before her voice. No native speaker has read what they say, and translations are sometimes odd. A game makes about 21 calls to the model, and Sarvam refused some when several games ran at once in a test, so the server tries such a call once more.
 
 ## Mummy is an agent
 

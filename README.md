@@ -64,7 +64,7 @@ There are three endings: caught, got away with it, and the two-packet win.
 
 Pick a level on the title card. Winning one offers the next.
 
-- **Neighbours.** The cooker whistle woke three aunties, and each shouts in a different Indian language. Work out which one, and the kid hushes her in it. First you see her own script, then her words in your script, then you only hear her. Two mistakes wake Mummy. With a Sarvam key every aunty is somebody new: get her language right and you understand her, so tell her something that sends her back to bed. She answers in her language, and then gossips about it in the building group, where the next aunty reads it.
+- **Neighbours.** The cooker whistle woke three aunties, and each shouts in a different Indian language. Work out which one, and the kid hushes her in it. First you see her own script, then her words in your script, then you only hear her. Two mistakes wake Mummy. With a Sarvam key every aunty is somebody new: get her language right and you understand her, so tell her something she will like, and she goes back to bed. She answers in her language, and then gossips about it in the building group, where the next aunty reads it.
 - **The note.** The noodles are gone. Write Mummy a note with your finger and stick it on the fridge. Own up, blame the cat, or write anything you like. If she can't read it, she asks you what it says.
 
 And three where you say or type whatever you like:

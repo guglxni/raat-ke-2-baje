@@ -78,10 +78,21 @@
     "sleep": "Fine. But send me some noodles too.",
     "what": "I didn't understand a word!",
     "group": "Building group",
+    "aunty": "Aunty",
+    "listen": "Only her voice now. Which language is that?",
+    "tell": "Yes, that was {hers}! Now tell her something she will like.",
+    "reads": "The next aunty will read this.",
+    "kinds": {"gossip": "Loves gossip", "teacher": "Retired headmistress", "cook": "Best cook in the building", "ghosts": "Afraid of ghosts", "serials": "Lives for TV serials", "hungry": "Always hungry"},
+    "happy": "You made her happy. She went back to bed.",
+    "calm": "She let it go and went back to bed.",
+    "cross": "You annoyed her. Mummy may have heard.",
+    "wrong": "You guessed {guess}, but she spoke {hers}.",
+    "late": "You did not answer in time. She spoke {hers}.",
+    "posted": "She told the building group",
     "end": {
       "win": [
         "The building sleeps!",
-        "Three neighbours hushed. All three want noodles."
+        "The neighbours are back in bed, and Mummy slept through it all."
       ],
       "lose": [
         "Everyone is up!",

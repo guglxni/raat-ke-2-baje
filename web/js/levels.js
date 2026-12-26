@@ -58,19 +58,23 @@ export function createLevels(game) {
       const clue = now?.clue ?? (spelled[l]?.of === ask ? spelled[l].text : ask);
       const voiced =
         (now ? now.sound && game.play(now.sound, 0.7) : game.speak([ask], 0.7)) > 0 && !game.muted;
-      game.say('out', [ask, clue, voiced ? '…' : ask][i], i ? 'sharp' : '');
+      world.aunty(i, voiced ? 6 : 1.2 + ask.length * 0.05);
+      const onlyHeard = i === 2 && voiced;
+      game.say('out', [ask, clue, onlyHeard ? '…' : ask][i], i ? 'sharp' : '', {
+        name: `${L.building.aunty} ${i + 1}`,
+      });
       await wait(900); // you may answer before she finishes
       if (gone()) return;
       const wrong = shuffle(Object.keys(packs).filter((o) => o !== l && o !== lang)).slice(0, 2);
       const pick = await game.askExcuse(
         [l, ...wrong].map((o) => ({ story: o, icon: 'talk', say: L.langs[o] })),
-        L.building.answer,
+        onlyHeard ? L.building.listen : L.building.answer,
       );
       if (gone()) return;
       game.hushVoice();
       const right = pick?.story === l;
       if (right && now) {
-        await chatWith(l, now, pick, gone);
+        await chatWith(l, now, pick, gone, i);
         if (gone()) return;
         if (game.shak >= game.LIMIT) return game.lose(gone, L.building.end.lose);
         continue;
@@ -79,7 +83,7 @@ export function createLevels(game) {
       if (pick) {
         world.kid.S.mood = 'talk';
         world.focus(world.kidFocus(), 1.4);
-        game.say('me', packs[pick.story].building.hush, '', L.building.hush);
+        game.say('me', packs[pick.story].building.hush, '', { sub: L.building.hush });
         await wait(2400);
         if (gone()) return;
         world.kid.S.mood = 'scared';
@@ -87,12 +91,34 @@ export function createLevels(game) {
       world.focus(world.windowFocus, 1.3);
       game.setShak(game.shak + (right ? -4 : WRONG) + toneOf(pick), true);
       if (!right) sfx.sting();
-      const meaning = `${L.langs[l]}: ${right ? L.building.sleep : L.building.what}`;
-      game.note(right ? 'talk' : 'quiet', `${L.langs[l]}: ${ask}`, L.rounds[i].ask);
-      game.say('out', answer, right ? '' : 'sharp', meaning);
-      await game.heard(answer + meaning, [answer], 0.7);
+      const B = L.building,
+        name = titleOf(i, l, now),
+        meaning = right ? B.sleep : B.what,
+        end = right
+          ? B.calm
+          : (pick ? B.wrong : B.late)
+              .replace('{guess}', () => L.langs[pick?.story])
+              .replace('{hers}', () => L.langs[l]);
+      game.note({
+        title: name,
+        lines: [
+          [B.aunty, now?.meaning ?? L.rounds[i].ask],
+          ...(right
+            ? [
+                [L.ui.you, B.hush],
+                [B.aunty, B.sleep],
+              ]
+            : []),
+        ],
+        good: right,
+        end,
+      });
+      world.aunty(i, 2, right ? 0 : 1);
+      game.say('out', meaning, '', { name, end: { text: end, good: right } });
+      await game.heard(meaning + end, [answer], 0.7);
       if (gone()) return;
       game.hush();
+      world.aunty(null);
       game.setClock(game.minute + 3);
       if (game.shak >= game.LIMIT) return game.lose(gone, L.building.end.lose);
     }
@@ -100,16 +126,25 @@ export function createLevels(game) {
     return game.win(false, gone, L.building.end.win);
   }
 
+  const titleOf = (i, her, now) => {
+    const { building: B, langs } = game.L;
+    return [`${B.aunty} ${i + 1}`, langs[her], B.kinds[now?.id]].filter(Boolean).join(' · ');
+  };
+
   // You know her language now, so you understand her. Tell her something that sends her back to bed.
-  async function chatWith(her, { line, meaning, answers }, guess, gone) {
-    const { L } = game;
+  async function chatWith(her, now, guess, gone, i) {
+    const { L } = game,
+      B = L.building,
+      { line, meaning, answers } = now,
+      who = titleOf(i, her, now);
     game.setShak(game.shak - 4 + toneOf(guess), true);
-    game.say('out', line, '', `${L.langs[her]}: ${meaning}`);
-    await wait(900);
+    world.aunty(i, 2);
+    game.say('out', meaning, '', { name: who });
+    await wait(1600); // time to read before the match burns
     if (gone()) return;
     const pick = await game.askExcuse(
       answers.map((say) => ({ story: 'own', icon: 'talk', say })),
-      L.talk.answer,
+      B.tell.replace('{hers}', () => L.langs[her]),
       true,
     );
     if (gone()) return;
@@ -128,21 +163,34 @@ export function createLevels(game) {
       calm = shak <= 0,
       own = packs[her].building,
       reply = hers?.line ?? (calm ? own.sleep : own.what),
-      means = `${L.langs[her]}: ${hers?.meaning ?? (calm ? L.building.sleep : L.building.what)}`;
+      said = hers?.meaning ?? (calm ? B.sleep : B.what),
+      end = hers?.kind === 'sweet' ? B.happy : calm ? B.calm : B.cross;
     game.setShak(game.shak + shak + toneOf(pick), true);
     if (!calm) sfx.sting();
-    game.note(calm ? 'talk' : 'quiet', pick?.say ?? '…', means);
-    game.say('out', reply, calm ? '' : 'sharp', means);
-    if (hers?.sound) await wait(Math.max(game.play(hers.sound, 0.7) + 250, 1500 + means.length * 45));
-    else await game.heard(reply + means, [reply], 0.7);
+    game.note({
+      title: who,
+      lines: [
+        [B.aunty, meaning],
+        [L.ui.you, pick?.say ?? '…'],
+        [B.aunty, said],
+        ...(hers?.post ? [[B.posted, hers.post]] : []),
+      ],
+      good: calm,
+      end,
+    });
+    world.aunty(i, 1.2 + reply.length * 0.05, calm ? 0 : 1);
+    game.say('out', said, '', { name: who, end: { text: end, good: calm } });
+    if (hers?.sound) await wait(Math.max(game.play(hers.sound, 0.7) + 250, 1500 + (said + end).length * 45));
+    else await game.heard(said + end, [reply], 0.7);
     if (gone()) return;
     game.hush();
+    world.aunty(null);
     if (hers?.post) {
       const group = game.watchHer(Promise.resolve(), gone);
-      group.onStep({ post: hers.post });
+      group.onStep({ post: hers.post, reads: i < 2 ? B.reads : '' });
       await group.done();
       if (gone()) return;
-      await wait(hers.post.length * 25); // the next aunty reads it as well
+      await wait(900 + hers.post.length * 40);
       if (gone()) return;
       game.closeMind();
     }

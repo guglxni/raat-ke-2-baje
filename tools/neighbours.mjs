@@ -14,10 +14,11 @@ import { readPack } from './voice.mjs';
 const LANGUAGES = readPack('en').langs;
 const LASTS_MS = 30 * 60_000;
 
-// Who they are. `wants` is what sends her back to bed at once, and `such` gives examples. Her first words give
-// a hint of it.
+// Who they are. `id` names her in the language packs. `wants` is what sends her back to bed at once, and `such`
+// gives examples. Her first words give a hint of it.
 export const AUNTIES = [
   {
+    id: 'gossip',
     is: 'You love gossip more than sleep, and are the first to know everything in the building.',
     wants: 'a piece of gossip or a secret about somebody',
     such: [
@@ -28,6 +29,7 @@ export const AUNTIES = [
     hint: 'You suspect that something juicy is going on, and you want to hear it.',
   },
   {
+    id: 'teacher',
     is: 'You are a retired headmistress. You still correct everybody.',
     wants: 'studying, exams, marks or good manners',
     such: [
@@ -38,6 +40,7 @@ export const AUNTIES = [
     hint: 'You ask whether this is how a student behaves.',
   },
   {
+    id: 'cook',
     is: 'You are the best cook in the building, and you never let anybody forget it.',
     wants: 'praise for her cooking, or a request for her recipe',
     such: [
@@ -48,6 +51,7 @@ export const AUNTIES = [
     hint: 'You can smell what is cooking, and you are sure that yours is better.',
   },
   {
+    id: 'ghosts',
     is: 'You are very superstitious and sleep with a lemon under your pillow.',
     wants: 'a ghost, a spirit, the evil eye or bad luck',
     such: [
@@ -58,6 +62,7 @@ export const AUNTIES = [
     hint: 'You are afraid that this whistling at night is not a human being.',
   },
   {
+    id: 'serials',
     is: 'You watch every TV serial, and see one in everything that happens.',
     wants: 'drama: love, betrayal, a wedding, a villain or a lost twin',
     such: [
@@ -68,6 +73,7 @@ export const AUNTIES = [
     hint: 'You say that it sounds like the last scene of your serial, and ask what happens next.',
   },
   {
+    id: 'hungry',
     is: 'You are always hungry, and your doctor has put you on a diet.',
     wants: 'food, or an offer to share the noodles',
     such: [
@@ -119,7 +125,8 @@ const inHers = (her, what) => ({
   type: 'string',
   description: `In ${LANGUAGES[her]}, ${SCRIPTS[her]} script. ${what}`,
 });
-const LINE = 'One or two very short sentences, 14 words at most in all.';
+const LINE =
+  'One or two very short sentences, 14 words at most in all. One clear thought in plain words, so that everybody gets the joke at once.';
 
 // Uses one tool, once, and gives what the model put into it.
 async function fill(messages, name, description, properties, options) {
@@ -136,10 +143,10 @@ async function fill(messages, name, description, properties, options) {
 
 // Asked for two languages at once, she mixes them up. So she only ever writes hers, and this puts it in yours.
 // Sarvam's translation service was tried too: it took 0.9 to 2.5 seconds instead of 0.4, and was less lively.
-async function translate(text, { her, lang }, options) {
+async function translate(text, { from, to, who = 'an Indian aunty says to a child', after }, options) {
   const said = await chat(
     {
-      system: `Translate what an Indian aunty says, from ${LANGUAGES[her]} into everyday spoken ${LANGUAGES[lang]}, in ${SCRIPTS[lang]} script. Keep it short and funny. Answer with the translation alone.`,
+      system: `Translate what ${who}, from ${LANGUAGES[from]} into everyday spoken ${LANGUAGES[to]}, in ${SCRIPTS[to]} script. It is 2 in the night, and a cooker whistle has just woken the building.${after ? ` The child had said: "${after}"` : ''} Keep it short and lively, and make it easy to follow. Really translate it: never just spell the same words in other letters. Answer with the translation alone.`,
       messages: [{ role: 'user', content: text }],
       temperature: 0.2,
       maxTokens: 220,
@@ -147,19 +154,22 @@ async function translate(text, { her, lang }, options) {
     },
     options,
   );
-  return fit(said, lang, 220);
+  return fit(said, to, 220);
 }
 
-// Three things to say to her, for those who would rather tap than think. The model never sees her own words here,
-// or it answers in her language.
-async function answersTo({ is, wants, such }, lang, options) {
+// Three things to say to her, for those who would rather tap than think. The model sees her words only in the
+// player's language, or it answers in hers, and is told nothing about her that the player has not heard.
+async function answersTo(heard, { wants, such }, lang, options) {
   const what = (text) => ({ type: 'string', description: `In ${LANGUAGES[lang]}, 8 words at most: ${text}` });
   const messages = [
     {
       role: 'system',
       content: `You write what a child says in a funny game, in everyday spoken ${LANGUAGES[lang]}, ${SCRIPTS[lang]} script only. At 2 AM the child is secretly making noodles, and the cooker whistle woke an aunty next door. The child calls her aunty, and wants her to go back to bed before Mummy wakes up.`,
     },
-    { role: 'user', content: `The aunty asks what is going on. About her: ${is}` },
+    {
+      role: 'user',
+      content: `The aunty calls out: "${heard}"\nEvery answer has to make sense as a reply to that, for somebody who knows nothing else about her.`,
+    },
   ];
   const once = async () => {
     const a = await fill(
@@ -196,12 +206,10 @@ export async function wake(g, her, options) {
   const line = (await call()) ?? (await call());
   if (!line) return null;
   messages.push({ role: 'assistant', content: line });
-  const [meaning, answers] = await Promise.all([
-    translate(line, { her, lang }, options),
-    answersTo(who, lang, options),
-  ]);
+  const meaning = await translate(line, { from: her, to: lang }, options);
+  const answers = meaning && (await answersTo(meaning, who, lang, options));
   g.aunties[her].loved = answers?.[0];
-  return meaning && answers && { line, meaning, answers };
+  return answers && { id: who.id, line, meaning, answers };
 }
 
 // What an answer costs, or null when nobody can judge it.
@@ -247,7 +255,8 @@ export async function weigh(g, her, text, options) {
             ? 'fine'
             : 'poor';
   // She only notices once somebody has told the group, and forgives it when she gets what she loves.
-  const changed = kind === 'fine' && g.group.length > 0 && (before?.changed?.noul ?? 0) >= 0.7;
+  const changed =
+    kind === 'fine' && is('excuse') && g.group.length > 0 && (before?.changed?.noul ?? 0) >= 0.7;
   return { kind, changed, shak: COST[kind] + (changed ? COST.changed : 0) };
 }
 
@@ -263,18 +272,26 @@ const SCENES = {
 export async function respond(g, her, text, { kind, changed }, options) {
   const { lang, group } = g;
   const { messages } = g.aunties[her];
+  // In her own language she answers what was said. Given another one, she often missed the point.
+  const heard = await translate(
+    text,
+    { from: lang, to: her, who: 'a child says to an aunty next door' },
+    options,
+  );
   messages.push({
     role: 'user',
     content: [
       ...(group.length
-        ? [`The building group on your phone says: ${group.map((p) => `"${p}"`).join(' / ')}`]
+        ? [
+            `Other neighbours wrote this in the building group tonight, about the same child: ${group.map((p) => `"${p}"`).join(' / ')}`,
+          ]
         : []),
-      `The child answers: "${text}"`,
+      `The child answers: "${heard ?? text}"`,
       `[scene] ${SCENES[kind]}${
         changed
-          ? ' But the group says that the child told somebody else another story. Pounce on it.'
+          ? ' But the child told another neighbour a different story. Say that you read it in the group, say what it was, and pounce on it.'
           : group.length
-            ? ' You may tease the child with what the group says.'
+            ? ' If you mention what another neighbour wrote, say that you read it in the group.'
             : ''
       } React to the exact words of the child. Ask no question.`,
     ].join('\n'),
@@ -288,19 +305,24 @@ export async function respond(g, her, text, { kind, changed }, options) {
         line: inHers(her, `What you say: ${LINE}`),
         post: inHers(
           her,
-          'Your message to the other neighbours about the child, 10 words at most: what the child told you, a little exaggerated. You are not talking to the child here.',
+          'Your message to the other neighbours, 12 words at most. Say plainly what the child told you, so that somebody who was not there understands it, and add one short remark of yours. You are not talking to the child here.',
         ),
       },
       options,
     );
     const line = fit(hers.line, her, 200);
-    return line && { line, post: fit(hers.post, her, 130) };
+    return line && { line, post: fit(hers.post, her, 170) };
   };
   const hers = (await call()) ?? (await call());
   if (!hers) return null;
   if (hers.post) group.push(hers.post); // in her own language: everybody in this building reads everything
   // Not awaited here, so that her voice can be made at the same time.
-  const both = [hers.line, hers.post].map((text) => text && translate(text, { her, lang }, options));
+  const to = { from: her, to: lang };
+  const both = [
+    translate(hers.line, { ...to, after: text }, options),
+    hers.post &&
+      translate(hers.post, { ...to, who: 'an Indian aunty writes to her neighbours about a child' }, options),
+  ];
   return { line: hers.line, yours: Promise.all(both) };
 }
 
