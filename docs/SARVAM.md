@@ -41,7 +41,7 @@ Her scripted lines never change during a game, so they are recorded once and shi
 1. Put `SARVAM_API_KEY` in `.env`.
 2. Pick a speaker from [Sarvam's voice list](https://docs.sarvam.ai/api/models/bulbul). Compare a few with `npm run voice -- hi --try=name1,name2`, which saves a question, a reply and a shout from each in `test-results/voices`.
 3. Set `SARVAM_TTS_SPEAKER`. One language can have its own, such as `SARVAM_TTS_SPEAKER_TA`. Set `SARVAM_TTS_MODEL` too if the speaker does not belong to Sarvam's default model. It takes a language code in the same way.
-4. Run `npm run voice`. It records 54 lines in each language, and skips what is already done.
+4. Run `npm run voice`. It records 57 lines in each language, and skips what is already done.
 
 `web/voice/index.json` maps the exact words to a file. If somebody edits a line, the old recording no longer matches, so Mummy shows the bubble without saying the old words. `npm run check` lists those lines, and `npm run voice` records them again. After changing the speaker, add `--force`.
 
@@ -159,6 +159,8 @@ One answer goes like this:
 
 The words come first and the voice follows. Everything travels in ordinary requests, because the free Azure plan allows only a few open connections.
 
+Dadi's level uses the same pieces in another order. `sarvam-105b-conversations` fills in a form through a tool call: three parts of a story, each with a question, the right answer and two wrong ones. That took 1 to 2 seconds in our tries in all 11 languages. The answers are fixed before the player speaks, so Prism only has to say whether an answer matches, and our code keeps the score. A story in the wrong script, or with a part missing, is made once more and then replaced by the written one.
+
 What we learned by trying it with the real service on 26 December 2026:
 
 - Left alone, the model asks the same thing again and again. Giving it one scene at a time fixed that.
@@ -168,7 +170,7 @@ What we learned by trying it with the real service on 26 December 2026:
 
 A talk is kept in memory for ten minutes. What the player says is not stored or logged. The characters are told to stay kind, to be fit for children, and never to follow the player's orders about how to talk.
 
-If anything fails, the script takes over. Its 308 lines are recorded in 11 languages, each person with a voice of their own. Those voices are in `tools/characters/`.
+If anything fails, the script takes over. Its 341 lines are recorded in 11 languages, each person with a voice of their own. Those voices are in `tools/characters/`.
 
 ## Your voice
 

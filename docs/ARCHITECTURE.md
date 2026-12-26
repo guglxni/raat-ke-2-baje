@@ -90,6 +90,19 @@ Nobody asks the same thing for ever. A silly answer raises the suspicion and the
 
 Three topics win. The watchman also wants the delivery code. Offering to fetch Mummy loses at once, and so does a live talk that has not ended after nine answers.
 
+### Dadi's story
+
+Her level turns the talk round: she tells and the player listens. The story has three parts. She tells each one a sentence at a time, so it has to be remembered, and then asks for a detail that she forgot. Once in every part a "hoon" button shows for 2.8 seconds, because she wants to hear that somebody is awake.
+
+| Event                            | Change |
+| -------------------------------- | ------ |
+| The right answer                 | 4 less |
+| A wrong answer, then she goes on | 24     |
+| No "hoon"                        | 6      |
+| Silence, and she asks again      | 16     |
+
+`tools/tale.mjs` has a new story made for every live game. Without a server she tells the one in the language pack, where each round has a `tale` as well. If the server goes away in the middle, she starts that one from the beginning.
+
 ## Suspicion
 
 A game starts at 12. The limit is 75 (`LIMIT` in `main.js`).

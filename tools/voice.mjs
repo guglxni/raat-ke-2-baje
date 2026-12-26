@@ -47,6 +47,7 @@ const theirLines = (pack) =>
     const { rounds, yes, no, louder, bye, code } = pack[who];
     const lines = {
       ...Object.fromEntries(rounds.map((r, i) => [`${i + 1}-ask`, r.ask])),
+      ...Object.fromEntries(rounds.flatMap((r, i) => (r.tale ? [[`${i + 1}-tale`, r.tale]] : []))),
       yes,
       no,
       louder,

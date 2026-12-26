@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Dadi tells the story now, and you listen. She makes up a new one for every game, wants to hear a "hoon" now and then, and asks you for the details that she forgot.
+
 ### Fixed
 
 - Nani, the watchman and Dadi no longer ask the same question again and again after a silly or whispered answer. They joke about it, grow more suspicious, and go on.
@@ -12,7 +16,7 @@
 
 ### Added
 
-- Three levels where you talk to somebody in your own words: Nani rings the landline, the watchman guards the gate and your noodles, and Dadi wants a bedtime story. Each has a room and a voice. With a Sarvam key on the server they make up what they say; without one they follow a script.
+- Three levels where you talk to somebody in your own words: Nani rings the landline, the watchman guards the gate and your noodles, and Dadi tells a bedtime story. Each has a room and a voice. With a Sarvam key on the server they make up what they say; without one they follow a script.
 - Online, players sign in with a code sent by email before they play. It is off until the server is set up for it.
 - Online, speaking comes in turns: 15 minutes each, the same number a day for everybody. Tapping is not limited.
 - A level where three neighbours wake up. Recognise each one's language to hush her. Her second line is spelled in your own script as a clue.

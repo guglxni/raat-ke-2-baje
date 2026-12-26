@@ -73,7 +73,7 @@ And three where you say or type whatever you like:
 
 - **Nani's call.** The landline rings at 2 AM. Nani wants to know why you are awake, what you ate, and where Mummy is. Don't whisper: that makes her suspicious.
 - **The gate.** Your noodles are outside and the watchman won't open. Talk him round, then read him the delivery code.
-- **Dadi's story.** She can't sleep. Make up a story while she interrupts, until she snores.
+- **Dadi's story.** She tells you a bedtime story, a new one every time. Say "hoon" while she tells it, and remember the details, because she forgets them and asks you.
 
 With a Sarvam key on the server, they answer what you really said. Without one, you pick from written answers.
 
