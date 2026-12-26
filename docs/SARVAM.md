@@ -1,6 +1,6 @@
 # How Sarvam fits
 
-**Status, 25 December 2026: Mummy speaks all 11 languages.** `npm run voice` recorded all 286 scripted lines, hers and the neighbours', and the game plays them. Sarvam speech to text heard the right words in every recording. No native speaker has judged how she sounds yet. Players can say the excuses aloud, see [Your voice](#your-voice), and the game [judges how they said it](#judging-how-you-said-it). With a key she also [answers in her own words](#mummy-answers-in-her-own-words). Sharing a recording is still only planned. `hello_sarvam.py` is one chat call for checking a key.
+**Status, 25 December 2026: Mummy speaks all 11 languages.** `npm run voice` recorded all 286 scripted lines, hers and the neighbours', and the game plays them. Sarvam speech to text heard the right words in every one of those. No native speaker has judged how she sounds yet. Players can say the excuses aloud, see [Your voice](#your-voice), and the game [judges how they said it](#judging-how-you-said-it). With a key she also [answers in her own words](#mummy-answers-in-her-own-words). Sharing a recording is still only planned. `hello_sarvam.py` is one chat call for checking a key.
 
 ## The idea
 
@@ -41,7 +41,7 @@ Her scripted lines never change during a game, so they are recorded once and shi
 1. Put `SARVAM_API_KEY` in `.env`.
 2. Pick a speaker from [Sarvam's voice list](https://docs.sarvam.ai/api/models/bulbul). Compare a few with `npm run voice -- hi --try=name1,name2`, which saves a question, a reply and a shout from each in `test-results/voices`.
 3. Set `SARVAM_TTS_SPEAKER`. One language can have its own, such as `SARVAM_TTS_SPEAKER_TA`. Set `SARVAM_TTS_MODEL` too if the speaker does not belong to Sarvam's default model. It takes a language code in the same way.
-4. Run `npm run voice`. It records 26 lines in each language, and skips what is already done.
+4. Run `npm run voice`. It records 54 lines in each language, and skips what is already done.
 
 `web/voice/index.json` maps the exact words to a file. If somebody edits a line, the old recording no longer matches, so Mummy shows the bubble without saying the old words. `npm run check` lists those lines, and `npm run voice` records them again. After changing the speaker, add `--force`.
 
@@ -103,6 +103,30 @@ Before this, only the second model was asked, so the game could not know any wor
 **Tested with the real service on 26 December 2026**, on 48 pictures in handwriting-style fonts in all 11 languages, 15 of them with words that are not in the game, and one note drawn by a player. The game understood 46 of them, could not read one and took two Odia notes for something else. We compared four models that read images: the one we use copied 89% of the letters, the others 69 to 73%. Odia is the weakest. Real fingers are messier than fonts, so expect more mistakes in play.
 
 The server refuses other websites, and online also players who have not signed in. It stops at 40 requests a minute from one address, at 20 notes a day for one player and at `NOTES_A_DAY` for all. A note is not stored.
+
+## The conversations
+
+Nani on the phone, the watchman at the gate and Dadi in her bed answer whatever you say or type. `tools/talk.mjs` runs all three, and `tools/characters/` says who they are.
+
+One answer goes like this:
+
+1. **Hear.** The browser sends one clip when you stop talking. Sarvam speech to text writes it down. Typed and tapped answers skip this.
+2. **Judge.** [Prism](https://docs.sarvam.ai/api/token-factory/decisions-api) answers a few yes or no questions, such as "does this say why the child is awake?" A tapped answer comes from the language pack, so it needs no judge.
+3. **Decide.** Our code picks the next topic, the suspicion and the ending. The model never does.
+4. **Speak.** `sarvam-105b-conversations` writes one or two sentences for exactly that scene, in character. Every talk also draws a quirk, such as a missing pickle jar, so the talks differ. Sarvam text to speech says it.
+
+The words come first and the voice follows. Everything travels in ordinary requests, because the free Azure plan allows only a few open connections.
+
+What we learned by trying it with the real service on 26 December 2026:
+
+- Left alone, the model asks the same thing again and again. Giving it one scene at a time fixed that.
+- Several yes or no questions judged 31 of 32 answers correctly. One question with many choices managed 22.
+- On 33 free answers in 9 languages, "is this an answer?" was right every time. What ends a talk needs more certainty than the rest: a harmless "my friends came over" reached 0.82 as a confession.
+- No native speaker has judged the jokes yet, and nobody has tried these levels with a real microphone in a real room.
+
+A talk is kept in memory for ten minutes. What the player says is not stored or logged. The characters are told to stay kind, to be fit for children, and never to follow the player's orders about how to talk.
+
+If anything fails, the script takes over. Its 308 lines are recorded in 11 languages, each person with a voice of their own. Those voices are in `tools/characters/`.
 
 ## Your voice
 

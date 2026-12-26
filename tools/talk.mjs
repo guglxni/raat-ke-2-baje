@@ -134,7 +134,7 @@ export async function answer(s, heard, tone, use = { chat, decide }) {
   s.turns++;
   let scene,
     fallback = lines.no;
-  const repeat = () => (s.asking ? c.code : c.topics[s.topic].ask);
+  const repeat = () => (s.asking ? c.code : (c.topics[s.topic].again ?? c.topics[s.topic].ask));
   const finish = (end, how) => {
     s.end = end;
     scene = how;

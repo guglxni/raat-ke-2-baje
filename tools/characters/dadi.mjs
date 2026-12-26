@@ -38,8 +38,9 @@ export default {
   topics: [
     { about: 'who the story is about, or how it begins', ask: 'Ask who the story is about.' },
     {
-      about: 'what happens next in the story, or a problem in it',
+      about: 'something that somebody in the story does, or that happens to them',
       ask: 'Say you want {thing} in the story, and ask what happened next.',
+      again: 'Ask what happened next in the story.',
     },
     { about: 'how the story ends', ask: 'You are yawning. Ask how the story ends.' },
   ],

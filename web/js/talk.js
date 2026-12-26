@@ -278,7 +278,7 @@ export function createTalks(game) {
       if (answer?.wav && r.heard) {
         answer.text = r.heard;
         game.say('me', r.heard);
-        await wait(900);
+        await wait(600);
         if (gone()) return;
       }
       r ??= scripted(P, answer, { topic, asking, code, shak: game.shak });

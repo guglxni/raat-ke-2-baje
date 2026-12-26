@@ -853,11 +853,14 @@ svg .thick {
   align-content: center;
   gap: 2px;
   min-height: 58px;
-  padding: 5px 4px;
+  padding: 5px 2px;
   border-radius: 12px;
   background: var(--key);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.15;
+}
+:lang(ml) #levels button {
+  font-size: 13px; /* "Neighbours" is one long word there */
 }
 #levels svg {
   width: 20px;
