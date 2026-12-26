@@ -1,4 +1,4 @@
-// Records Mummy's lines with Sarvam text to speech, once, on your computer.
+// Records Mummy's lines, and everybody else's, with Sarvam text to speech, once, on your computer.
 // The game only plays the finished files, so no key ever reaches a browser.
 //   npm run voice -- --list            what is missing, without calling Sarvam
 //   npm run voice -- hi ta             record what is missing in Hindi and Tamil (no names: all 11)
@@ -7,6 +7,9 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import bhaiya from './characters/bhaiya.mjs';
+import dadi from './characters/dadi.mjs';
+import nani from './characters/nani.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const VOICE = join(ROOT, 'web/voice');
@@ -36,6 +39,24 @@ export function mummyLines(pack) {
   ];
 }
 
+// The script of the people in the later levels, for when there is no server to make up new lines. Each has a voice
+// of their own. The game loads a file whose name starts with one of theirs only when you visit them.
+const PEOPLE = { nani, bhaiya, dadi };
+const theirLines = (pack) =>
+  Object.entries(PEOPLE).flatMap(([who, { pace }]) => {
+    const { rounds, yes, no, louder, bye, code } = pack[who];
+    const lines = {
+      ...Object.fromEntries(rounds.map((r, i) => [`${i + 1}-ask`, r.ask])),
+      yes,
+      no,
+      louder,
+      ...bye,
+      ...(code && { code }),
+    };
+    return Object.entries(lines).map(([id, text]) => ({ id: `${who}-${id}`, text, pace, who }));
+  });
+export const allLines = (pack) => [...mummyLines(pack), ...theirLines(pack)];
+
 // The index maps the exact words to a file, so an edited line goes quiet instead of saying the old words.
 export async function record(langs, speak, { force = false, dir = VOICE, log = console.log } = {}) {
   const indexFile = join(dir, 'index.json');
@@ -46,7 +67,7 @@ export async function record(langs, speak, { force = false, dir = VOICE, log = c
     const old = index[lang] ?? {};
     const next = {};
     const save = () => writeFileSync(indexFile, JSON.stringify({ ...index, [lang]: next }, null, 2) + '\n');
-    for (const line of mummyLines(pack)) {
+    for (const line of allLines(pack)) {
       const file = `${lang}/${line.id}.mp3`;
       if (force || old[line.text] !== file || !existsSync(join(dir, file))) {
         const audio = await speak({ ...line, lang, code: pack.code });
@@ -64,8 +85,18 @@ export async function record(langs, speak, { force = false, dir = VOICE, log = c
 }
 
 const setting = (name, lang) => process.env[`${name}_${lang.toUpperCase()}`] || process.env[name];
-async function sarvam({ text, pace, lang, code, speaker = setting('SARVAM_TTS_SPEAKER', lang) }) {
-  const model = setting('SARVAM_TTS_MODEL', lang);
+// The newer catalogue has a speaker for each language. Without its model, or a speaker, one voice speaks them all.
+export function voiceOf(person, lang) {
+  const model = person.voices[lang] ? (process.env.SARVAM_TTS_MODEL ?? '') : '';
+  return { model, speaker: model ? person.voices[lang] : person.speaker };
+}
+async function sarvam({ text, pace, lang, code, who, ...given }) {
+  const { speaker, model } = who
+    ? voiceOf(PEOPLE[who], lang)
+    : {
+        speaker: given.speaker ?? setting('SARVAM_TTS_SPEAKER', lang),
+        model: setting('SARVAM_TTS_MODEL', lang),
+      };
   const body = {
     text,
     language_code: code,
@@ -111,7 +142,7 @@ async function main(args) {
   if (flags.includes('--list')) {
     const index = readJson(join(VOICE, 'index.json'));
     for (const lang of langs) {
-      const lines = mummyLines(readPack(lang));
+      const lines = allLines(readPack(lang));
       const missing = lines.filter((l) => !index[lang]?.[l.text]);
       const letters = missing.reduce((n, l) => n + l.text.length, 0);
       console.log(

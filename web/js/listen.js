@@ -7,17 +7,26 @@ const LEAD = 0.3 * RATE; // kept from before the first loud moment, so the first
 const PAUSE_MS = 600; // this much quiet ends a sentence
 const EVERY_MS = 450; // between clips
 const LONGEST = 20 * RATE;
-let liveWorks = 'WebSocket' in window;
+let liveWorks = 'WebSocket' in globalThis;
 
-// True when a server with a key is behind this page. A plain static host answers no.
+// What the server behind this page says about speaking. A plain static host says that it is not ready.
 export const canListen = async () => {
-  if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return false;
+  if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return null;
   try {
-    return (await (await fetch('speech.json')).json()).ready === true;
+    return await (await fetch('speech.json')).json();
   } catch {
-    return false;
+    return null;
   }
 };
+
+// Is this chunk louder than the room? `floor` is how loud the room is, and follows it slowly.
+function isVoice(chunk, floor) {
+  let power = 0;
+  for (const v of chunk) power += v * v;
+  const loud = Math.sqrt(power / chunk.length);
+  floor = Math.max(0.001, Math.min(floor * 1.01, loud));
+  return { voice: loud > Math.max(0.006, floor * 3), floor };
+}
 
 // Calls onText(words so far, whether the sentence is over). Returns { busy(), stop() }.
 export function listen(lang, onText) {
@@ -94,11 +103,9 @@ export function listen(lang, onText) {
   }
 
   const off = onAudio((chunk, rate) => {
-    let power = 0;
-    for (const v of chunk) power += v * v;
-    const loud = Math.sqrt(power / chunk.length);
-    floor = Math.max(0.001, Math.min(floor * 1.01, loud));
-    const voice = loud > Math.max(0.006, floor * 3);
+    const now = isVoice(chunk, floor),
+      { voice } = now;
+    floor = now.floor;
     const ms = (chunk.length / rate) * 1000;
     quiet = voice ? 0 : quiet + ms;
     const small = shrink(chunk, rate);
@@ -133,6 +140,38 @@ export function listen(lang, onText) {
       socket?.close();
     },
   };
+}
+
+// Hears one whole answer: waits for a voice, and calls onClip(wav) when it has been quiet for a while after it.
+// People stop to think in the middle of a story, so `pause` can be longer. Returns { busy(), stop() }.
+export function hearOne(onClip, { pause = 900, longest = 20 } = {}) {
+  const shrink = resampler();
+  let sound = [],
+    size = 0,
+    voiced = 0,
+    quiet = 0,
+    floor = 0.01,
+    talking = false;
+  const off = onAudio((chunk, rate) => {
+    const now = isVoice(chunk, floor),
+      { voice } = now;
+    floor = now.floor;
+    const ms = (chunk.length / rate) * 1000,
+      small = shrink(chunk, rate);
+    quiet = voice ? 0 : quiet + ms;
+    if (voice) voiced += ms;
+    else if (!talking && quiet > 200) voiced = 0;
+    if (voiced > 120) talking = true; // a click is shorter than this
+    sound.push(small);
+    size += small.length;
+    if (!talking) while (size - sound[0].length > LEAD) size -= sound.shift().length;
+    else if (quiet > pause || size > longest * RATE) {
+      off();
+      talking = false;
+      onClip(wav(sound));
+    }
+  });
+  return { busy: () => talking, stop: off };
 }
 
 // Averages neighbouring samples down to 16 kHz, 16-bit. Keeps its place between chunks.

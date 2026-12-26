@@ -1,12 +1,15 @@
-// A tiny server for web/, so the game runs with nothing but Node. With a Sarvam key it also listens to the player
-// and reads the note on the fridge.
+// A tiny server for web/, so the game runs with nothing but Node. With a Sarvam key it also listens to the player,
+// and lets Mummy and the others answer in their own words.
 import { createServer } from 'node:http';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createListener } from './listen.mjs';
-import { handleNote } from './note.mjs';
+import { createPlayers } from './players.mjs';
+import { createSignIn } from './signin.mjs';
+import { handleMummy } from './mummy.mjs';
+import { createTalks } from './talk.mjs';
 
 const ROOT = fileURLToPath(new URL('../web', import.meta.url));
 const TYPES = {
@@ -20,16 +23,29 @@ const TYPES = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-export function serve(port = 8000, host = '127.0.0.1', listener = createListener(), note = undefined) {
+export function serve(
+  port = 8000,
+  host = '127.0.0.1',
+  listener = createListener(),
+  signIn = null,
+  ai = undefined, // stand-ins for Sarvam, in the tests
+  talks = createTalks({ players: listener.players }),
+) {
   const server = createServer(async (req, res) => {
-    if (req.method === 'POST' && req.url === '/api/note') return handleNote(req, res, note);
     try {
-      const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      const url = new URL(req.url, 'http://localhost');
+      const path = decodeURIComponent(url.pathname);
+      if (path.startsWith('/api/auth/') && signIn) return await signIn.handle(req, res);
+      if (path === '/api/mummy') return await handleMummy(req, res, listener.players, ai);
+      if (path === '/api/talk' || path === '/api/talk/voice') return await talks.handle(req, res, url);
       if (path === '/listen') return await listener.clip(req, res);
       if (path === '/speech.json')
         return res
-          .writeHead(200, { 'content-type': TYPES['.json'], 'cache-control': 'no-store' })
-          .end(JSON.stringify({ ready: listener.ready() }));
+          .writeHead(200, {
+            'content-type': TYPES['.json'],
+            'cache-control': 'no-store',
+          })
+          .end(JSON.stringify({ ...(await listener.status(req)), ...(signIn && { signIn: true }) }));
       const file = normalize(join(ROOT, path.endsWith('/') ? path + 'index.html' : path));
       if (!file.startsWith(ROOT + sep)) throw new Error('outside web/');
       const body = await readFile(file);
@@ -49,7 +65,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const env = fileURLToPath(new URL('../.env', import.meta.url));
   if (existsSync(env)) process.loadEnvFile(env);
   // Set HOST=0.0.0.0 to open the game from a phone on the same Wi-Fi.
-  const { url } = await serve(Number(process.env.PORT) || 8000, process.env.HOST || '127.0.0.1');
+  const signIn = await createSignIn();
+  const listener = createListener({ players: createPlayers({ signedIn: signIn?.signedIn }) });
+  const { url } = await serve(
+    Number(process.env.PORT) || 8000,
+    process.env.HOST || '127.0.0.1',
+    listener,
+    signIn,
+  );
   console.log(`Raat Ke 2 Baje is running at ${url}`);
   console.log(
     process.env.SARVAM_API_KEY

@@ -1,3 +1,4 @@
+import { askMummy } from './answer.js';
 import { TONE_SHAK } from './tone.js';
 
 // The levels after Mummy's three questions. Each one works from files alone: anything that needs a server
@@ -115,20 +116,6 @@ export function createLevels(game) {
   });
   for (const end of ['pointerup', 'pointercancel']) paper.addEventListener(end, () => (last = null));
 
-  // Our own server asks Sarvam what the note says. Null means nobody could read it, for any reason.
-  async function read(image, lang) {
-    try {
-      const r = await fetch('api/note', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ image, lang }),
-        signal: AbortSignal.timeout(7000),
-      });
-      return r.ok ? ((await r.json()).story ?? null) : null;
-    } catch {
-      return null;
-    }
-  }
   function chit() {
     game.walkTo(4, 'chit', game.L.chit.goal, writeNote);
     game.steps(['chit'], 0);
@@ -156,7 +143,10 @@ export function createLevels(game) {
     sfx.tap();
     const image = paper.toDataURL('image/jpeg', 0.85);
     $('picture').src = image;
-    const answer = read(image, lang);
+    const about = { game: game.game, lang, place: 'note', shak: game.shak, yesterday: game.notebook };
+    let begin;
+    const her = game.watchHer(new Promise((r) => (begin = r)), gone); // once she has her glasses on
+    const answer = askMummy({ ...about, image }, her.onStep);
     world.S.face = true;
     world.focus(world.doorFocus, 1.3);
     world.S.want = 0.5;
@@ -167,23 +157,36 @@ export function createLevels(game) {
     }
     if (gone()) return;
     await game.mummySays([C.reading], '', 0.8);
-    const story = await answer;
+    begin();
+    let hers = await answer;
+    await her.done();
     if (gone()) return;
-    let note = C.notes.find((n) => n.story === story);
+    game.closeMind();
+    world.focus(world.doorFocus, 1.3);
+    // Your own words, whatever they are. Only a note that nobody can read has to be read out.
+    let note = hers?.text
+      ? { ...C.notes.find((n) => n.story === hers.story), story: hers.story, shak: hers.shak, say: hers.text }
+      : C.notes.find((n) => n.story === hers?.story);
     if (!note) {
       game.mummySays([C.unclear], 'sharp', 0.9);
       await wait(900);
-      note = await game.askExcuse(C.notes);
+      note = await game.askExcuse(C.notes, L.ui.answer, true);
       if (gone()) return;
       game.hushVoice();
       if (note) {
+        const live = askMummy({ ...about, pick: note }, her.onStep);
         game.say('me', note.say);
-        await wait(1700);
+        [hers] = await Promise.all([live, wait(1700)]);
+        await her.done();
         if (gone()) return;
+        game.closeMind();
+        world.focus(world.doorFocus, 1.3);
+        if (note.story === 'own')
+          note = { shak: 40, ...note, ...(hers?.story && { story: hers.story, shak: hers.shak }) };
       }
     }
     // Saying nothing leaves the blame where it was: on you.
-    const reply = note ? note.reply : L.silent;
+    const reply = note ? (hers?.reply ?? note.reply ?? L.tone.steady) : L.silent;
     game.setShak(game.shak + (note ? note.shak + toneOf(note) : 70), true);
     game.note(note ? note.story : 'quiet', note ? note.say : '…', reply);
     await game.mummySays([reply], game.shak >= game.LIMIT ? 'shout' : '', 1);

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { serve } from '../tools/serve.mjs';
-import { languages, mummyLines, readPack, record } from '../tools/voice.mjs';
+import { allLines, languages, mummyLines, readPack, record } from '../tools/voice.mjs';
 
 // ---------- the recorder ----------
 const dir = mkdtempSync(join(tmpdir(), 'mummy-'));
@@ -21,7 +21,7 @@ const speak = async (line) => {
 };
 const options = { dir, log: () => {} };
 await assert.rejects(record(['hi', 'ta'], speak, options), /connection lost/);
-const each = mummyLines(readPack('hi')).length;
+const each = allLines(readPack('hi')).length;
 assert.equal(await record(['hi', 'ta'], speak, options), 2 * each - 20, 'it carries on where it stopped');
 assert.equal(await record(languages(), speak, options), 9 * each);
 assert.equal(await record(languages(), speak, options), 0, 'nothing is recorded twice');
@@ -29,7 +29,7 @@ assert.equal(await record(['kn'], speak, { ...options, force: true }), each);
 assert.ok(asked.every((l) => l.text && l.code === readPack(l.lang).code && l.pace >= 0.5 && l.pace <= 2));
 const index = JSON.parse(readFileSync(join(dir, 'index.json')));
 for (const lang of languages())
-  for (const { text } of mummyLines(readPack(lang))) assert.ok(existsSync(join(dir, index[lang][text])));
+  for (const { text } of allLines(readPack(lang))) assert.ok(existsSync(join(dir, index[lang][text])));
 rmSync(dir, { recursive: true });
 console.log('ok   recorder');
 

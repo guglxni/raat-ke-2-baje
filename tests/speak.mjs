@@ -142,7 +142,7 @@ if (!real) {
   assert.equal(await from('6.6.6.9, 1.1.1.1:9', wav(1)), 429, 'made-up addresses do not help');
   assert.equal(await from('2.2.2.2:1', wav(9)), 200, 'another player is not held back');
   assert.equal(await from('3.3.3.3:1', wav(1)), 429, 'the allowance for today is used up');
-  assert.deepEqual(await (await fetch(`${online.url}/speech.json`)).json(), { ready: false });
+  assert.deepEqual(await (await fetch(`${online.url}/speech.json`)).json(), { ready: false, over: true });
   delete process.env.BEHIND_PROXY;
   delete process.env.LISTEN_MINUTES_A_DAY;
   online.server.close();
@@ -155,8 +155,24 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || undefined,
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 });
-async function game(name, { lang, picks, end, listener, live }) {
-  const { server, url } = await serve(0, '127.0.0.1', listener);
+// Mummy's own answers, from a stand-in: every excuse is an odd one, and gets the same line.
+const REPLY = 'பேய்க்கு பசிக்குமா?';
+const mind = async (url, { body }) => {
+  const { questions, tools } = JSON.parse(body);
+  if (questions)
+    return Response.json({
+      answers: Object.fromEntries(Object.keys(questions).map((q) => [q, { noul: 0.1 }])),
+    });
+  if (tools) {
+    const speak = { line: REPLY, then: 'let_go' };
+    const call = { id: 't', type: 'function', function: { name: 'speak', arguments: JSON.stringify(speak) } };
+    return Response.json({ choices: [{ message: { tool_calls: [call] } }] });
+  }
+  return new Response('', { status: 503 }); // no voice: the bubble alone
+};
+// A pick is a story of the script, null for silence, or { own: words }.
+async function game(name, { lang, picks, end, listener, live, ai }) {
+  const { server, url } = await serve(0, '127.0.0.1', listener, null, ai);
   const page = await browser.newPage({ viewport: { width: 360, height: 700 } });
   try {
     const errors = [];
@@ -204,7 +220,11 @@ async function game(name, { lang, picks, end, listener, live }) {
     await page.waitForSelector('#speak[aria-pressed=true]');
     await page.click('#go');
     for (const [i, pick] of picks.entries()) {
-      script = pick ? [readPack(lang).rounds[i].excuses.find((e) => e.story === pick).say] : [];
+      script = pick?.own
+        ? [pick.own]
+        : pick
+          ? [readPack(lang).rounds[i].excuses.find((e) => e.story === pick).say]
+          : [];
       await page.waitForFunction(() => window.game.state === 'walk', null, { timeout: 90_000 });
       await page.evaluate(async (n) => {
         const { STATIONS } = await import('./js/kitchen.js');
@@ -216,6 +236,14 @@ async function game(name, { lang, picks, end, listener, live }) {
       const sound = real && pick && readFileSync(join(real, `${lang}-${i}-${pick}.wav`), 'base64');
       const began = Date.now();
       if (pick) await page.evaluate((b) => window.talk(b), sound || null);
+      if (pick?.own) {
+        await page.waitForFunction((t) => document.querySelector('#bubble.me')?.textContent === t, pick.own);
+        await page.waitForFunction(
+          (t) => document.querySelector('#bubble.mum')?.textContent.endsWith(t),
+          REPLY,
+        );
+        continue;
+      }
       if (pick)
         await page
           .waitForFunction((s) => window.chosen === s, pick, { timeout: 20_000 })
@@ -280,7 +308,16 @@ try {
         end: 'truth',
         listener,
         live,
+        ai: { call: async () => new Response('', { status: 503 }) }, // so her script is used
       });
+      if (!live)
+        await game('an excuse of your own', {
+          lang: 'ta',
+          picks: [{ own: 'பேய் வந்துச்சு' }, 'water', 'truth'],
+          end: 'truth',
+          listener,
+          ai: { call: mind },
+        });
       assert.ok(asked.every((a) => a.key === 'test'));
       stand.close();
     }

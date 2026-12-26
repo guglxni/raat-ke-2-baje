@@ -4,10 +4,16 @@
 
 ### Fixed
 
+- Play again goes back to the title, where you can pick another language.
+- The microphone icon no longer fills the card in Safari.
+- The game starts even when the browser never opens the microphone.
 - The kid no longer gets stuck behind the stool when he is sent straight past it.
 
 ### Added
 
+- Three levels where you talk to somebody in your own words: Nani rings the landline, the watchman guards the gate and your noodles, and Dadi wants a bedtime story. Each has a room and a voice. With a Sarvam key on the server they make up what they say; without one they follow a script.
+- Online, players sign in with a code sent by email before they play. It is off until the server is set up for it.
+- Online, speaking comes in turns: 15 minutes each, the same number a day for everybody. Tapping is not limited.
 - A level where three neighbours wake up. Recognise each one's language to hush her. Her second line is spelled in your own script as a clue.
 - A level where you write Mummy a note with your finger. Sarvam can read it when the server has a key, and Mummy asks what it says when it can't.
 - A level picker on the title card.

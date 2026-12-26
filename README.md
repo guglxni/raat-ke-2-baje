@@ -60,12 +60,20 @@ So the game is about excuses. Mummy remembers what you told her. Change your sto
 
 There are three endings: caught, got away with it, and the two-packet win.
 
-### Two more levels
+### More levels
 
 Pick a level on the title card. Winning one offers the next.
 
 - **Neighbours.** The cooker whistle woke three aunties, and each shouts in a different Indian language. Work out which one, and the kid hushes her in it. First you see her own script, then her words in your script, then you only hear her. Two mistakes wake Mummy.
-- **The note.** The noodles are gone. Write Mummy a note with your finger and stick it on the fridge. Own up, claim you only drank water, or blame the cat. If she can't read it, she asks you what it says.
+- **The note.** The noodles are gone. Write Mummy a note with your finger and stick it on the fridge. Own up, blame the cat, or write anything you like. If she can't read it, she asks you what it says.
+
+And three where you say or type whatever you like:
+
+- **Nani's call.** The landline rings at 2 AM. Nani wants to know why you are awake, what you ate, and where Mummy is. Don't whisper: she can't hear you.
+- **The gate.** Your noodles are outside and the watchman won't open. Talk him round, then read him the delivery code.
+- **Dadi's story.** She can't sleep. Make up a story while she interrupts, until she snores.
+
+With a Sarvam key on the server, they answer what you really said. Without one, you pick from written answers.
 
 ## Screens
 
@@ -168,26 +176,28 @@ npm start                        # with a key in .env, Sarvam reads the note on 
 
 ## What works today
 
-| Part                                                    | State                                                   |
-| ------------------------------------------------------- | ------------------------------------------------------- |
-| 3D kitchen, characters, falling things, sound           | Working                                                 |
-| Three questions, suspicion, story memory, three endings | Working                                                 |
-| 11 languages                                            | Working, drafts                                         |
-| One Sarvam chat call from Python                        | Written, not yet run with a key                         |
-| Mummy's voice (Sarvam text to speech)                   | Working in all 11 languages                             |
-| Neighbours level, with the recorded voices              | Working in all 11 languages                             |
-| Neighbours' words in your script (transliteration)      | Working, not checked by readers                         |
-| The note on the fridge, with Mummy asking what it says  | Working in all 11 languages                             |
-| Sarvam reading your handwriting (Decisions API)         | Working with a key, Odia is weak                        |
-| Neighbours' answers and Mummy's note lines, out loud    | Working in all 11 languages                             |
-| Saying one of the three excuses (Sarvam speech to text) | Working with `npm start` and a key                      |
-| Saying your answer aloud in the two later levels        | Tested with a stand-in, not with the real service       |
-| Judging how you say it (loudness, pauses, pitch)        | Working on test audio, limits not tuned on real players |
-| Making up your own excuse                               | Planned                                                 |
-| Mummy replying to what you really said (Sarvam chat)    | Planned                                                 |
-| Sharing the recording of your worst excuse              | Planned                                                 |
+| Part                                                                | State                                                          |
+| ------------------------------------------------------------------- | -------------------------------------------------------------- |
+| 3D kitchen, characters, falling things, sound                       | Working                                                        |
+| Three questions, suspicion, story memory, three endings             | Working                                                        |
+| 11 languages                                                        | Working, drafts                                                |
+| One Sarvam chat call from Python                                    | Written, not yet run with a key                                |
+| Mummy's voice (Sarvam text to speech)                               | Working in all 11 languages                                    |
+| Neighbours level, with the recorded voices                          | Working in all 11 languages                                    |
+| Neighbours' words in your script (transliteration)                  | Working, not checked by readers                                |
+| The note on the fridge, with Mummy asking what it says              | Working in all 11 languages                                    |
+| Sarvam reading your handwriting, any words                          | Working with a key, Odia is weak                               |
+| Neighbours' answers and Mummy's note lines, out loud                | Working in all 11 languages                                    |
+| Saying one of the three excuses (Sarvam speech to text)             | Working with `npm start` and a key                             |
+| Saying your answer aloud in the two later levels                    | Tested with a stand-in, not with the real service              |
+| Judging how you say it (loudness, pauses, pitch)                    | Working on test audio, limits not tuned on real players        |
+| Making up your own excuse, written or spoken                        | Working with a key, speaking not yet tried by a person         |
+| Mummy as an agent: looks round, takes notes, asks back, speaks live | Working with a key                                             |
+| Talking to Nani, the watchman and Dadi, typed or tapped             | Working with a key, scripted without one                       |
+| Talking to them out loud                                            | Tested with a stand-in for the microphone, not yet by a person |
+| Sharing the recording of your worst excuse                          | Planned                                                        |
 
-Mummy's lines are scripted for now, and she speaks the ones that have been recorded. [docs/SARVAM.md](docs/SARVAM.md) explains how each Sarvam product fits, and what the game does when one is slow or down.
+Without a key Mummy's lines are scripted, and she speaks the ones that have been recorded. With a key she makes up her answers. [docs/SARVAM.md](docs/SARVAM.md) explains how each Sarvam product fits, and what the game does when one is slow or down.
 
 ## How it is built
 
@@ -222,6 +232,7 @@ npx playwright install chromium
 npm run check                    # language packs, files, syntax, leaked keys, formatting
 npm test                         # voices, tone and the later levels with stand-ins, then three full games
 node tests/levels.mjs --all      # the two later levels in every language
+node tests/talk.mjs --all        # the three conversations in every language
 npm test -- --all                # plays every language on a 360 px phone screen
 ```
 

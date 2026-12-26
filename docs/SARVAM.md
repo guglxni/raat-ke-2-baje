@@ -1,6 +1,6 @@
 # How Sarvam fits
 
-**Status, 25 December 2026: Mummy speaks all 11 languages.** `npm run voice` recorded all 286 scripted lines, hers and the neighbours', and the game plays them. Sarvam speech to text heard the right words in every recording. No native speaker has judged how she sounds yet. Players can say the excuses aloud, see [Your voice](#your-voice), and the game [judges how they said it](#judging-how-you-said-it). Everything else on this page is the plan, and it will be corrected as each part lands. `hello_sarvam.py` is one chat call for checking a key.
+**Status, 25 December 2026: Mummy speaks all 11 languages.** `npm run voice` recorded all 286 scripted lines, hers and the neighbours', and the game plays them. Sarvam speech to text heard the right words in every one of those. No native speaker has judged how she sounds yet. Players can say the excuses aloud, see [Your voice](#your-voice), and the game [judges how they said it](#judging-how-you-said-it). With a key she also [answers in her own words](#mummy-is-an-agent). Sharing a recording is still only planned. `hello_sarvam.py` is one chat call for checking a key.
 
 ## The idea
 
@@ -36,12 +36,12 @@ sequenceDiagram
 
 ## Mummy's voice
 
-Her scripted lines never change during a game, so they are recorded once and shipped as files. That means no waiting, no cost per player and no key on a server. Live replies will need the server in the diagram above.
+Her scripted lines never change during a game, so they are recorded once and shipped as files. That means no waiting, no cost per player and no key on a server. Her live answers are [made by our server](#mummy-is-an-agent).
 
 1. Put `SARVAM_API_KEY` in `.env`.
 2. Pick a speaker from [Sarvam's voice list](https://docs.sarvam.ai/api/models/bulbul). Compare a few with `npm run voice -- hi --try=name1,name2`, which saves a question, a reply and a shout from each in `test-results/voices`.
 3. Set `SARVAM_TTS_SPEAKER`. One language can have its own, such as `SARVAM_TTS_SPEAKER_TA`. Set `SARVAM_TTS_MODEL` too if the speaker does not belong to Sarvam's default model. It takes a language code in the same way.
-4. Run `npm run voice`. It records 26 lines in each language, and skips what is already done.
+4. Run `npm run voice`. It records 54 lines in each language, and skips what is already done.
 
 `web/voice/index.json` maps the exact words to a file. If somebody edits a line, the old recording no longer matches, so Mummy shows the bubble without saying the old words. `npm run check` lists those lines, and `npm run voice` records them again. After changing the speaker, add `--force`.
 
@@ -69,17 +69,91 @@ Three aunties call out in three languages, using the recordings above. For the s
 
 No native reader has checked the clues yet.
 
+## Mummy is an agent
+
+With a key, Mummy is a language model in a loop, not a list of lines. For each excuse she decides what to do, our code does it in the kitchen and tells her what she found, and she decides again, until she speaks.
+
+```mermaid
+sequenceDiagram
+  participant P as Player
+  participant S as Our server
+  participant M as Mummy, sarvam-105b-conversations
+  P->>S: "It was the cat, Mummy!"
+  S->>S: Prism judges the excuse and the code sets its cost
+  S->>M: the excuse, her memory and her tools
+  M-->>S: look_at(cat)
+  S-->>P: the camera turns to the cat
+  S->>M: "The cat is fast asleep on top of the fridge."
+  M-->>S: write_down("Cat was asleep all night")
+  S-->>P: her notebook shows it
+  M-->>S: speak("The cat is sleeping, so who is making the noodles?", ask_more, three answers)
+  S-->>P: her line and her live voice, and three new answers to pick from
+```
+
+| Tool          | What it does                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------------- |
+| `look_at`     | The dabba, the matka, the stove, the cat, the window or the child. She is told what the player can really see |
+| `write_down`  | A fact for her notebook, shown on screen and on the last card                                                 |
+| `come_closer` | One step out of the door                                                                                      |
+| `speak`       | Ends her turn. She can let it go, or ask something back and offer three answers                               |
+
+- **Memory.** The server keeps the whole conversation of a game for 30 minutes. Her last three notes stay in the player's browser, and she may bring them up the next night.
+- **The code sets limits.** A thing she has looked at disappears from the tool, which stops her from repeating herself. She asks back at most twice a game, and has to speak within 5 steps or 7 seconds. A line that is much too long or in the wrong script goes back to her once with the reason.
+- **She never keeps the score.** [Prism](https://docs.sarvam.ai/api/token-factory/decisions-api) answers short yes/no questions: does the child own up, blame a cat, contradict something said earlier, swear? The code turns those into a cost. The four stories of the script cost what the language pack says. Anything else costs 12 to 22 at the door and 30 to 45 on a note, 15 more if it is rude and 5 less with a sorry. An answer to her own question costs half.
+- **Names of gods and religions never reach her.** She only says that such names are not for excuses.
+- **Any excuse counts.** A player who speaks can say anything. Words that match none of the three excuses are the player's own.
+- **If a step fails or takes too long, the scripted line plays.**
+
+| File               | Job                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------- |
+| `tools/agent.mjs`  | The loop, for any character                                                                 |
+| `tools/mummy.mjs`  | Who she is and what there is to find. Change `PERSON`, `ANGLES` and `KITCHEN` to taste      |
+| `tools/sarvam.mjs` | Every call to the thinking and speaking models: `decide`, `chat`, `think`, `voice`, `guard` |
+| `tools/note.mjs`   | Reads the drawing                                                                           |
+| `web/js/answer.js` | Asks the server, and hears each step as it happens                                          |
+
+Set `SARVAM_TTS_MODEL` to the model that the speakers in the table above belong to. Without it her live voice is one of Sarvam's default model, not the one in the recordings.
+
+**Tried on 26 December 2026** with the real service: turns in all 11 languages, and whole games in English, Hindi and Tamil. A turn took 1.5 to 3 seconds before her voice, which took about 0.6 more, and her steps are on screen meanwhile. No native speaker has read what she says, and what she makes up is sometimes odd. The limits are `REPLIES_A_DAY` (500 if it is empty) and 60 for one player. An answer costs about 20 to 30 paise, nearly all of it for the voice, going by [Sarvam's prices](https://docs.sarvam.ai/api/getting-started/pricing) in December 2026.
+
 ## The note on the fridge
 
-The browser sends the drawing to `POST /api/note` on our server (`tools/note.mjs`). The server sends it to Sarvam's [Decisions API](https://docs.sarvam.ai/api/token-factory/decisions-api), with a model that reads images, and asks one question with four answers: it owns up, it says water, it blames the cat, or it can't be read. The game gets one of those words and nothing else, and its score comes from the language pack.
+Two models look at the drawing at the same time:
 
-With a plain description of each answer, the model took most notes in the southern scripts for a confession. So each answer also carries the player's own lines from the language pack, which shows it what the words look like.
+- **One copies the words**, whatever they are, with a model that reads images (`SARVAM_READ_MODEL`). Mummy then answers those words.
+- **One says which scripted note it looks like**, with the Decisions API (`SARVAM_NOTE_MODEL`). It only counts when the copy failed and it is at least 55% sure.
 
-Below 55% certainty, after 6 seconds, or without a server, Mummy says she can't read it and asks what it says. That is also what a static host such as GitHub Pages gets.
+If neither works, Mummy says she can't read it and asks what it says. That is also what a static host such as GitHub Pages gets.
 
-**Tested with the real service on 26 December 2026**, on 70 pictures in handwriting-style fonts, in all 11 languages. It read 52 correctly, asked about 17 and got one wrong. Odia is the weakest: it asked about most of those notes. The certainty limit was chosen on the same pictures, and real fingers are messier than fonts, so expect it to ask more often in play. An answer takes about half a second.
+Before this, only the second model was asked, so the game could not know any words outside its three notes. "Modi" was unreadable, and whatever the player then tapped was shown as if it had been on the paper.
 
-The server refuses other websites and stops at 20 notes a minute, so that nobody can spend the key. A note is not stored. `SARVAM_NOTE_MODEL` changes the model.
+**Tested with the real service on 26 December 2026**, on 48 pictures in handwriting-style fonts in all 11 languages, 15 of them with words that are not in the game, and one note drawn by a player. The game understood 46 of them, could not read one and took two Odia notes for something else. We compared four models that read images: the one we use copied 89% of the letters, the others 69 to 73%. Odia is the weakest. Real fingers are messier than fonts, so expect more mistakes in play.
+
+The server refuses other websites, and online also players who have not signed in. It stops at 40 requests a minute from one address, at 20 notes a day for one player and at `NOTES_A_DAY` for all. A note is not stored.
+
+## The conversations
+
+Nani on the phone, the watchman at the gate and Dadi in her bed answer whatever you say or type. `tools/talk.mjs` runs all three, and `tools/characters/` says who they are.
+
+One answer goes like this:
+
+1. **Hear.** The browser sends one clip when you stop talking. Sarvam speech to text writes it down. Typed and tapped answers skip this.
+2. **Judge.** [Prism](https://docs.sarvam.ai/api/token-factory/decisions-api) answers a few yes or no questions, such as "does this say why the child is awake?" A tapped answer comes from the language pack, so it needs no judge.
+3. **Decide.** Our code picks the next topic, the suspicion and the ending. The model never does.
+4. **Speak.** `sarvam-105b-conversations` writes one or two sentences for exactly that scene, in character. Every talk also draws a quirk, such as a missing pickle jar, so the talks differ. Sarvam text to speech says it.
+
+The words come first and the voice follows. Everything travels in ordinary requests, because the free Azure plan allows only a few open connections.
+
+What we learned by trying it with the real service on 26 December 2026:
+
+- Left alone, the model asks the same thing again and again. Giving it one scene at a time fixed that.
+- Several yes or no questions judged 31 of 32 answers correctly. One question with many choices managed 22.
+- On 33 free answers in 9 languages, "is this an answer?" was right every time. What ends a talk needs more certainty than the rest: a harmless "my friends came over" reached 0.82 as a confession.
+- No native speaker has judged the jokes yet, and nobody has tried these levels with a real microphone in a real room.
+
+A talk is kept in memory for ten minutes. What the player says is not stored or logged. The characters are told to stay kind, to be fit for children, and never to follow the player's orders about how to talk.
+
+If anything fails, the script takes over. Its 308 lines are recorded in 11 languages, each person with a voice of their own. Those voices are in `tools/characters/`.
 
 ## Your voice
 

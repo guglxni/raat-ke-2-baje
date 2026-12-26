@@ -64,6 +64,11 @@
     <p id="goal" hidden><svg viewBox="0 0 24 24" aria-hidden="true"></svg><span></span></p>
     <div id="bubble" role="status" hidden><p></p></div>
 
+    <aside id="mind" role="log" hidden>
+      <b></b>
+      <ul></ul>
+    </aside>
+
     <section id="excuses" hidden>
       <div id="answerRow">
         <b id="answerLabel"></b>
@@ -79,7 +84,11 @@
         </div>
       </div>
       <p id="heard" hidden></p>
+      <p id="slip" hidden><span></span><b></b></p>
       <div id="buttons"></div>
+      <form id="ownWords" autocomplete="off" hidden>
+        <input id="ownInput" maxlength="200" enterkeyhint="send" /><button id="ownSend"></button>
+      </form>
     </section>
 
     <section id="chit" hidden>
@@ -101,7 +110,13 @@
       <button id="speak" aria-pressed="false" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"></svg><span></span><i></i>
       </button>
-      <button id="go"></button>
+      <div id="account" hidden>
+        <span id="turns" role="status"></span><button id="accountLink" hidden></button>
+        <form id="codeForm" hidden><input id="codeInput" required /><button id="codeSend"></button></form>
+        <small id="codeNote" role="status"></small>
+      </div>
+      <button id="go" hidden></button>
+      <button id="again" hidden></button>
     </section>
 
     <div id="iris" aria-hidden="true"></div>

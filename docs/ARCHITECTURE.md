@@ -19,6 +19,10 @@ The game is a static site. `web/index.html` loads `web/js/main.js`, which loads 
 | `voice.js`    | Finds and plays Mummy's recorded lines                         | `audio`                            |
 | `mic.js`      | The microphone: raw mono sound for whoever subscribes          | Nothing else                       |
 | `listen.js`   | The player's voice into words, through our server              | `mic`                              |
+| `talk.js`     | Nani, the watchman and Dadi: a conversation, live or scripted  | What `main.js` hands it            |
+| `rooms.js`    | The hall, the gate and Dadi's bedroom                          | `people`, textures                 |
+| `people.js`   | The grown-ups who sit in them                                  | `util`                             |
+| `answer.js`   | Asks our server for Mummy's own words                          | `voice`                            |
 | `match.js`    | Which excuse those words are, and which words were said        | Nothing else                       |
 | `util.js`     | Materials, mesh helpers, a damped spring                       | three.js                           |
 
@@ -43,13 +47,13 @@ One question, in order:
 2. Mummy asks. Three excuses appear in random order and an 8 second match starts burning.
 3. The player picks, or the match burns out. If they chose to speak, the match is lit when Mummy stops talking, and burns for 10 seconds.
 4. Four footsteps. This pause is deliberate: it is the joke's timing, and later it hides the network call.
-5. Suspicion changes and Mummy replies. If the line is recorded, the game waits for her to finish it.
+5. Suspicion changes and Mummy replies. With a key she [does this as an agent](SARVAM.md#mummy-is-an-agent): what she looks at is shown first, and she can ask something back. If the line is recorded, the game waits for her to finish it.
 
 Each game has a run number. Every step checks that its run is still the current one, so an old game can never speak into a new one.
 
 ## The later levels
 
-`levels.js` holds the neighbours and the note. `main.js` gives it the shared tools: bubbles, the match, the meter, walking to a ring and the endings. A new level is one more function there, a name in `levels.names` and a line in `begin()`.
+`levels.js` holds the neighbours and the note. `main.js` gives it the shared tools: bubbles, the match, the meter, walking to a ring and the endings. A new level is one more function there, a name in `levels.names` and a line in `LEVELS` in `main.js`.
 
 | Level      | Event                          | Change           |
 | ---------- | ------------------------------ | ---------------- |
@@ -58,16 +62,39 @@ Each game has a run number. Every step checks that its run is still the current 
 | The note   | What it says                   | Its `shak` value |
 | The note   | Not telling Mummy what it says | 70               |
 
+## The conversations
+
+`talk.js` runs the last three levels, each in a room of its own. `kitchen.js` keeps the floor, the lights and the wall with Mummy's door, and `world.room()` swaps the rest. A room is built the first time somebody goes there.
+
+There are two ways through a conversation:
+
+- **Live.** The player taps, types or says anything, and `tools/talk.mjs` on our server answers. [SARVAM.md](SARVAM.md#the-conversations) explains how.
+- **Script.** Without a server, or when it stops answering in the middle, the lines in the language pack go on from the same topic, and the player taps one of three answers.
+
+| Event                                   | Change                                       |
+| --------------------------------------- | -------------------------------------------- |
+| An answer that settles the topic        | 4 less                                       |
+| Live: no real answer, or the wrong code | 12                                           |
+| Live: a whisper to Nani or the watchman | 4                                            |
+| Live: an illness, an insult, or blood   | 20, 24 or 18                                 |
+| Live: shouting                          | 18 more                                      |
+| Script: a bad answer                    | Its `shak` value, or the end when 60 or more |
+| Script: the wrong delivery code         | 30                                           |
+| Silence                                 | 16                                           |
+
+Three settled topics win. The watchman also wants the delivery code. Offering to fetch Mummy loses at once, and so does a live talk that has not ended after nine answers.
+
 ## Suspicion
 
 A game starts at 12. The limit is 75 (`LIMIT` in `main.js`).
 
-| Event                            | Change                       |
-| -------------------------------- | ---------------------------- |
-| An excuse                        | Its `shak` value             |
-| A different story from last time | 12 more, and Mummy says so   |
-| Silence                          | 25                           |
-| The truth                        | Its `shak` value, below zero |
+| Event                            | Change                            |
+| -------------------------------- | --------------------------------- |
+| An excuse                        | Its `shak` value                  |
+| Your own excuse                  | 12 to 37, judged by Sarvam, or 18 |
+| A different story from last time | 12 more, and Mummy says so        |
+| Silence                          | 25                                |
+| The truth                        | Its `shak` value, below zero      |
 
 "Shak" is Hindi for suspicion. Each excuse has a `story` (`water`, `cat`, `study` or `truth`), which is how Mummy knows you changed it. The truth never counts as changing your story.
 
@@ -83,11 +110,12 @@ A game starts at 12. The limit is 75 (`LIMIT` in `main.js`).
 | `goals`                            | Three tasks, in order                                   |
 | `rounds[].ask`                     | Mummy's question                                        |
 | `rounds[].excuses[]`               | `story`, `say` (you), `reply` (Mummy), `shak` (score)   |
+| `mind`                             | Her notebook, and what she looks at                     |
 | `tone`                             | Mummy on how you said it: steady, whisper, shaky, shout |
 | `changed`, `silent`, `caught`      | Mummy when you switch story, say nothing, or go too far |
 | `end.lose`, `end.win`, `end.truth` | Title and one line for each ending                      |
 
-The later levels add four keys: `langs` (what this language calls the other ten), `levels` (names and the button for the next one), `building` (the neighbours) and `chit` (the note).
+The later levels add `langs` (what this language calls the other ten), `levels` (names and the button for the next one), `building` (the neighbours), `chit` (the note), `talk` (labels in a conversation), and `nani`, `bhaiya` and `dadi` (what they say when nobody makes it up).
 
 Scores sit beside the lines so that a pack is complete by itself, but they must match in every language.
 

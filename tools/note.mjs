@@ -1,10 +1,62 @@
-// Asks Sarvam what a handwritten note says. Runs on our server, so the key never reaches the browser.
-// The model only picks one of these stories. The game decides what each one costs.
+// Reads a handwritten note with two models of Sarvam's at once. One copies out the words, whatever they are. The
+// other only says which of the three notes in the language pack it looks like, and helps when the copy fails.
+import { chat, decide } from './sarvam.mjs';
 import { readPack } from './voice.mjs';
+
+const LANGUAGES = readPack('en').langs;
+export const SCRIPTS = {
+  hi: 'Devanagari',
+  mr: 'Devanagari',
+  en: 'Latin',
+  kn: 'Kannada',
+  ta: 'Tamil',
+  te: 'Telugu',
+  ml: 'Malayalam',
+  gu: 'Gujarati',
+  bn: 'Bengali',
+  pa: 'Gurmukhi',
+  od: 'Oriya',
+};
+
+// Whether all letters are the player's own or English ones, with at most this share of English. A model that is
+// lost often answers in a neighbouring script.
+export const written = (text, lang, english = 1) => {
+  const letters = (text ?? '').match(/\p{L}/gu) ?? [];
+  const mine = letters.filter((c) => new RegExp(`\\p{Script=${SCRIPTS[lang]}}`, 'u').test(c)).length;
+  const latin = lang === 'en' ? 0 : letters.filter((c) => /[a-z]/i.test(c)).length;
+  return letters.length > 0 && mine + latin === letters.length && latin <= letters.length * english;
+};
+
+async function copy({ image, lang }, options) {
+  const letters = `${SCRIPTS[lang]} script`;
+  const text = await chat(
+    {
+      model: process.env.SARVAM_READ_MODEL || 'gemma4',
+      temperature: 0,
+      maxTokens: 80,
+      ms: 5000,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'image_url', image_url: { url: image } },
+            {
+              type: 'text',
+              text: `This is a short note written by hand, either in ${LANGUAGES[lang]} (${letters}) or in English letters. Copy out exactly what is written. Do not translate, correct or explain. If there are only scribbles, answer with a single dash.`,
+            },
+          ],
+        },
+      ],
+    },
+    options,
+  );
+  const line = text?.replace(/\s+/g, ' ').slice(0, 160);
+  return written(line, lang) ? line : null;
+}
 
 // It reads the southern scripts far better when it is shown how the words look, so every choice carries the
 // player's own lines from the language pack as examples.
-function stories(lang) {
+async function resemble({ image, lang }, options) {
   const { chit, rounds } = readPack(lang);
   const lines = [...chit.notes, ...rounds.flatMap((r) => r.excuses)];
   const like = (story) =>
@@ -12,62 +64,31 @@ function stories(lang) {
       .filter((l) => l.story === story)
       .map((l) => `"${l.say}"`)
       .join(' ');
-  return {
-    truth: `"I", "ate", "hungry" or "sorry", as in ${like('truth')}`,
-    water: `"water", as in ${like('water')}`,
-    cat: `"cat", as in ${like('cat')}`,
-    unclear: 'None of these, or only scribbles',
-  };
-}
-// Below this it often mistakes one story for another, and being misread is worse than being asked.
-const SURE = 0.55;
-const LANGUAGES = readPack('en').langs;
-
-export async function readNote({ image, lang }, { key = process.env.SARVAM_API_KEY, call = fetch } = {}) {
-  if (!key) return null;
-  const res = await call('https://api.sarvam.ai/v2/systemone', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'api-subscription-key': key },
-    body: JSON.stringify({
-      model: process.env.SARVAM_NOTE_MODEL || 'clef',
+  const answers = await decide(
+    {
       state: `A child left this handwritten note for their mother. It is in ${LANGUAGES[lang]}, or in English. Look at the letters of each word.`,
       images: [image],
       questions: {
         story: {
           type: 'choice',
           instructions: 'Which words are in the handwritten note?',
-          criteria: stories(lang),
+          criteria: {
+            truth: `"I", "ate", "hungry" or "sorry", as in ${like('truth')}`,
+            water: `"water", as in ${like('water')}`,
+            cat: `"cat", as in ${like('cat')}`,
+            unclear: 'None of these, or only scribbles',
+          },
         },
       },
-    }),
-    signal: AbortSignal.timeout(6000),
-  });
-  if (!res.ok) throw new Error(`Sarvam said ${res.status}`);
-  const { choice, probabilities } = (await res.json()).answers.story;
-  return choice !== 'unclear' && probabilities[choice] >= SURE ? choice : null;
+    },
+    options,
+  );
+  const { choice, probabilities } = answers?.story ?? {};
+  return choice && choice !== 'unclear' ? { story: choice, sure: probabilities[choice] } : null;
 }
 
-// POST /api/note. Every answer is 200 with a story or null, because the game has a scripted way on.
-const MAX = 400_000; // characters: a note is about 30,000
-let minute = 0,
-  used = 0;
-export async function handleNote(req, res, options) {
-  const send = (status, body) =>
-    res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
-  try {
-    // Another website open in the same browser must not be able to spend the key.
-    if (new URL(req.headers.origin ?? 'http://none').host !== req.headers.host) return send(403, {});
-    let text = '';
-    for await (const part of req) if ((text += part).length > MAX) return send(413, {});
-    const { image, lang } = JSON.parse(text);
-    if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image) || !Object.hasOwn(LANGUAGES, lang))
-      return send(400, {});
-    const now = Math.floor(Date.now() / 60_000);
-    if (now !== minute) [minute, used] = [now, 0];
-    if (++used > 20) return send(200, { story: null });
-    return send(200, { story: await readNote({ image, lang }, options) });
-  } catch (e) {
-    console.warn('Could not read the note:', e.message);
-    return send(200, { story: null });
-  }
+// Returns { text, looks }: the words or null, and { story, sure } or null.
+export async function readNote(note, options) {
+  const [text, looks] = await Promise.all([copy(note, options), resemble(note, options)]);
+  return { text, looks };
 }

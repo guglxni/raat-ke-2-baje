@@ -115,7 +115,8 @@ function tiptoe() {
 }
 export const decode = (bytes) => ctx.decodeAudioData(bytes);
 // Plays Mummy's lines back to back, muffled by her door until she is near, with the tune turned down.
-export function playVoice(sounds, near) {
+// With `phone` it sounds like an old telephone instead.
+export function playVoice(sounds, near, phone = false) {
   if (ctx?.state !== 'running') return null;
   const door = ctx.createBiquadFilter(),
     level = ctx.createGain(),
@@ -123,6 +124,12 @@ export function playVoice(sounds, near) {
   door.type = 'lowpass';
   door.frequency.value = 2200 * 5 ** Math.max(0, Math.min(1, near));
   level.gain.value = 1.5;
+  if (phone) {
+    door.type = 'bandpass';
+    door.frequency.value = 1300;
+    door.Q.value = 0.8;
+    level.gain.value = 2.6; // the filter takes a lot away
+  }
   door.connect(level).connect(out);
   let at = start;
   const sources = sounds.map((buffer) => {
@@ -183,6 +190,22 @@ export const sfx = {
   click: ready((t) => {
     noise(t, 0.02, 0.5, 2200);
     tone(140, t, 0.06, 0.3, 'square');
+  }),
+  // two short rings, as an Indian landline does
+  ring: ready((t) => {
+    for (const at of [0, 0.45])
+      for (let i = 0; i < 9; i++) tone(i % 2 ? 1180 : 1420, t + at + i * 0.034, 0.07, 0.09, 'triangle');
+  }),
+  creak: ready((t) => {
+    tone(310, t, 0.7, 0.05, 'sawtooth', 1.7);
+    tone(200, t + 0.45, 0.6, 0.05, 'sawtooth', 1.5);
+    noise(t + 0.95, 0.08, 0.3, 900);
+  }),
+  snore: ready((t) => {
+    for (const at of [0, 1.5]) {
+      noise(t + at, 0.8, 0.22, 240, 2);
+      tone(90, t + at, 0.7, 0.09, 'sawtooth', 0.8);
+    }
   }),
   pop: ready((t) => tone(420, t, 0.09, 0.1, 'sine', 1.7)),
   tap: ready((t) => tone(620, t, 0.05, 0.06, 'triangle', 0.8)),
