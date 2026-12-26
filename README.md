@@ -14,7 +14,7 @@ A 3D browser comedy in 11 languages, built for the Sarvam Year-End Hackathon 202
 [![three.js](https://img.shields.io/badge/three.js-0.187-17606b.svg)](https://threejs.org)
 [![No build step](https://img.shields.io/badge/build%20step-none-d99a34.svg)](#run-it)
 
-[Run it](#run-it) · [How to play](#how-to-play) · [Architecture](docs/ARCHITECTURE.md) · [Sarvam plan](docs/SARVAM.md) · [Fix a translation](docs/TRANSLATING.md)
+[**Play it**](https://raat-ke-2-baje.azurewebsites.net) · [Run it](#run-it) · [How to play](#how-to-play) · [Architecture](docs/ARCHITECTURE.md) · [Sarvam plan](docs/SARVAM.md) · [Fix a translation](docs/TRANSLATING.md)
 
 </div>
 
@@ -42,6 +42,8 @@ So the game is about excuses. Mummy remembers what you told her. Change your sto
 
 ## How to play
 
+Play at <https://raat-ke-2-baje.azurewebsites.net>. You sign in with a 6-digit code sent to your email. It runs on a small free server, so the first load can be slow. Or [run it yourself](#run-it), without signing in.
+
 1. **Walk.** Tap the floor, or use the arrow keys or WASD. A glowing ring marks the next thing to fetch.
 2. **Something falls.** It always does.
 3. **Answer Mummy** before the matchstick burns out. Tap an excuse, press 1, 2 or 3, or [say it aloud](#speak-your-excuses).
@@ -64,7 +66,7 @@ There are three endings: caught, got away with it, and the two-packet win.
 
 Pick a level on the title card. Winning one offers the next.
 
-- **Neighbours.** The cooker whistle woke three aunties, and each shouts in a different Indian language. Work out which one, and the kid hushes her in it. First you see her own script, then her words in your script, then you only hear her. Two mistakes wake Mummy. With a Sarvam key every aunty is somebody new: get her language right and you understand her, so tell her something she will like, and she goes back to bed. She answers in her language, and then gossips about it in the building group, where the next aunty reads it.
+- **Neighbours.** The cooker whistle woke three aunties, and each shouts in a different Indian language. Work out which one, and the kid hushes her in it. First you see her own script, then her words in your script, then you only hear her. Two mistakes wake Mummy. With a Sarvam key every aunty is somebody new. Get her language right and you see what she means and what she is like, say "Always hungry" or "Afraid of ghosts". Tell her something she will like, and she goes back to bed. She answers in her language, and then gossips about it in the building group, where the next aunty reads it. The last card shows every conversation in order, and how each one ended.
 - **The note.** The noodles are gone. Write Mummy a note with your finger and stick it on the fridge. Own up, blame the cat, or write anything you like. If she can't read it, she asks you what it says.
 
 And three where you say or type whatever you like:
@@ -94,9 +96,17 @@ With a Sarvam key on the server, they answer what you really said. Without one, 
 <img src="docs/media/phone-kannada.webp" alt="The game on a phone in Kannada" width="31%">
 </p>
 
+The Neighbours level, with a Sarvam key:
+
+<p align="center">
+<img src="docs/media/neighbour-guess.webp" alt="An aunty at the window calls out in Malayalam, with three languages to pick from" width="31%">
+<img src="docs/media/neighbour-answer.webp" alt="Her words in English, her name tag says Always hungry, and three answers to pick from or your own to type" width="31%">
+<img src="docs/media/neighbour-recap.webp" alt="The last card lists each conversation in order and how it ended" width="31%">
+</p>
+
 ## Languages
 
-Every word on screen and every line of dialogue is written in each language, not translated on the fly.
+Every label and every scripted line is written in each language, not translated on the fly. What the characters make up with a Sarvam key is new each time, and the neighbours' words are translated as you play.
 
 | Language  | File                          | Checked by a native speaker |
 | --------- | ----------------------------- | --------------------------- |
@@ -165,7 +175,7 @@ npm run voice -- hi              # record Hindi; with no language, all 11
 
 [docs/SARVAM.md](docs/SARVAM.md#mummys-voice) has the settings.
 
-### The two later levels
+### Neighbours and the note
 
 ```bash
 npm run clues                    # spell the neighbours' words in every script, once

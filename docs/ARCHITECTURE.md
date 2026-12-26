@@ -21,12 +21,12 @@ The game is a static site. `web/index.html` loads `web/js/main.js`, which loads 
 | `listen.js`   | The player's voice into words, through our server              | `mic`                              |
 | `talk.js`     | Nani, the watchman and Dadi: a conversation, live or scripted  | What `main.js` hands it            |
 | `rooms.js`    | The hall, the gate and Dadi's bedroom                          | `people`, textures                 |
-| `people.js`   | The grown-ups who sit in them                                  | `util`                             |
+| `people.js`   | The grown-ups who sit in them, and the aunties at the window   | `util`                             |
 | `answer.js`   | Asks our server for Mummy's own words                          | `voice`                            |
 | `match.js`    | Which excuse those words are, and which words were said        | Nothing else                       |
 | `util.js`     | Materials, mesh helpers, a damped spring                       | three.js                           |
 
-`main.js` never touches three.js objects directly. It calls the object that `createScene()` returns: `moveTo`, `mark`, `dropDabba`, `dropGlass`, `cook`, `serve`, `lightsOn`, `focus`, `shake`, `screen` and `reset`. A different renderer could replace `kitchen.js` by offering the same calls.
+`main.js` never touches three.js objects directly. It calls the object that `createScene()` returns: `moveTo`, `mark`, `dropDabba`, `dropGlass`, `cook`, `serve`, `lightsOn`, `focus`, `aunty`, `shake`, `screen` and `reset`. A different renderer could replace `kitchen.js` by offering the same calls.
 
 ## The turn loop
 
@@ -53,7 +53,7 @@ Each game has a run number. Every step checks that its run is still the current 
 
 ## The later levels
 
-`levels.js` holds the neighbours and the note. `main.js` gives it the shared tools: bubbles, the match, the meter, walking to a ring and the endings. A new level is one more function there, a name in `levels.names` and a line in `LEVELS` in `main.js`.
+`levels.js` holds the neighbours and the note. `main.js` gives it the shared tools: bubbles, the match, the meter, walking to a ring and the endings. A new level is one more function there, a name in `levels.names` and a line in `LEVELS` in `main.js`. `note()` keeps what the last card shows: one line with its answer, or a scene with a title, who said what, and how it ended.
 
 | Level      | Event                                          | Change           |
 | ---------- | ---------------------------------------------- | ---------------- |
