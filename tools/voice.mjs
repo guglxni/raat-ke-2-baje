@@ -87,7 +87,7 @@ export async function record(langs, speak, { force = false, dir = VOICE, log = c
 const setting = (name, lang) => process.env[`${name}_${lang.toUpperCase()}`] || process.env[name];
 // The newer catalogue has a speaker for each language. Without its model, or a speaker, one voice speaks them all.
 export function voiceOf(person, lang) {
-  const model = person.voices[lang] ? (process.env.SARVAM_TALK_TTS_MODEL ?? '') : '';
+  const model = person.voices[lang] ? (process.env.SARVAM_TTS_MODEL ?? '') : '';
   return { model, speaker: model ? person.voices[lang] : person.speaker };
 }
 async function sarvam({ text, pace, lang, code, who, ...given }) {

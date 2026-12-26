@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { makeClues } from '../tools/clues.mjs';
 import { createListener } from '../tools/listen.mjs';
-import { readNote } from '../tools/note.mjs';
+import { answer, judge } from '../tools/mummy.mjs';
+import { readNote, written } from '../tools/note.mjs';
 import { createPlayers } from '../tools/players.mjs';
 import { respell } from '../tools/script.mjs';
 import { serve } from '../tools/serve.mjs';
@@ -64,36 +65,64 @@ for (const l of languages()) {
 }
 console.log('ok   spoken language names');
 
-// ---------- the note reader ----------
-const answers = {}; // language name -> what the stand-in reads, so games can run side by side
-let answer = { choice: 'truth', probabilities: { truth: 0.9 } };
+// ---------- Mummy's understanding ----------
+// The stand-in for Sarvam. Every language has its own answers, so games can run side by side.
+process.env.SARVAM_API_KEY = 'test';
+const minds = {}; // language name -> { reads, looks, is, says }
 const sent = [];
-const call = async (url, { headers, body }) => {
-  sent.push({ url, headers, body: JSON.parse(body) });
-  const { state } = JSON.parse(body);
-  const known = Object.keys(answers).find((name) => state.includes(`in ${name},`));
-  return { ok: true, json: async () => ({ answers: { story: answers[known] ?? answer } }) };
+const call = async (to, { headers, body }) => {
+  const asked = JSON.parse(body);
+  sent.push({ to, headers, body: asked });
+  const mind = minds[Object.keys(minds).find((name) => body.includes(`${name}`))] ?? {};
+  if (asked.images) return Response.json({ answers: { story: mind.looks } });
+  if (asked.questions)
+    return Response.json({
+      answers: Object.fromEntries(
+        Object.keys(asked.questions).map((q) => [q, { noul: mind.is?.includes(q) ? 0.9 : 0.1 }]),
+      ),
+    });
+  const text = asked.messages?.[0].content[0].type === 'image_url' ? mind.reads : mind.says;
+  if (asked.messages && text) return Response.json({ choices: [{ message: { content: text } }] });
+  return new Response('', { status: 503 });
 };
-const note = { key: 'stand-in', call };
-assert.equal(await readNote({ image: 'x', lang: 'od' }, note), 'truth');
-answer = { choice: 'cat', probabilities: { cat: 0.4 } };
-assert.equal(await readNote({ image: 'x', lang: 'hi' }, note), null, 'a guess does not count');
-assert.equal(await readNote({ image: 'x', lang: 'hi' }, { key: '', call }), null, 'no key, no call');
-assert.equal(sent.length, 2);
+const ai = { call };
+const looks = (story, sure) => ({ choice: story, probabilities: { [story]: sure } });
+minds.Hindi = { reads: 'मोदी', looks: looks('unclear', 0.8), says: '"किसने खाया?"' };
+assert.deepEqual(await readNote({ image: 'x', lang: 'hi' }, ai), { text: 'मोदी', looks: null });
+const said = { text: 'मोदी', lang: 'hi', place: 'note' };
+const verdict = await judge(said, ai);
+assert.deepEqual([verdict.story, verdict.shak], ['own', 45], 'no story of the script, so not water');
+assert.equal(await answer({ ...said, verdict }, ai), 'किसने खाया?', 'without the quotation marks');
+minds.Hindi.is = ['cat'];
+assert.equal((await judge(said, ai)).shak, 70, 'a cat costs what the language pack says');
+assert.equal((await judge({ ...said, place: 'door' }, ai)).shak, 25);
+minds.Hindi.is = ['holy'];
+sent.length = 0;
+await answer({ ...said, verdict: await judge(said, ai) }, ai);
+assert.ok(!JSON.stringify(sent.at(-1).body).includes('मोदी'), 'a holy name does not reach her');
+minds.Hindi.says = 'Who ate it?';
+assert.equal(await answer({ ...said, verdict }, ai), null, 'an answer in English letters is not shown');
+assert.ok(written('noodles ਖਾਧੇ', 'pa'));
+assert.ok(!written('నోటిలో', 'kn'), 'the script of a neighbour');
 
 const { server, url } = await serve(
   0,
   '127.0.0.1',
   createListener({ players: createPlayers({ signedIn: async () => 'player@example.com' }) }),
   { handle: () => assert.fail('nobody signs in here') }, // signed in already, as online
-  note,
+  ai,
 );
 const post = (origin, body) =>
-  fetch(`${url}/api/note`, { method: 'POST', headers: { origin }, body: JSON.stringify(body) });
+  fetch(`${url}/api/mummy`, { method: 'POST', headers: { origin }, body: JSON.stringify(body) });
+sent.length = 0;
 assert.equal((await post('http://example.com', {})).status, 403, 'other sites are refused');
 assert.equal((await post(url, { image: 'http://example.com/a.jpg', lang: 'hi' })).status, 400);
-assert.equal(sent.length, 2);
-console.log('ok   note reader');
+assert.equal((await post(url, { text: 'x', lang: 'constructor' })).status, 400);
+assert.equal((await post(url, { lang: 'hi' })).status, 400, 'nothing was said');
+assert.equal((await post(url, 'x'.repeat(500_000))).status, 413);
+assert.equal(sent.length, 0);
+delete minds.Hindi;
+console.log('ok   what Mummy understands');
 
 // ---------- the levels ----------
 const browser = await chromium.launch({
@@ -220,11 +249,10 @@ async function neighbours(lang, right, spoken = false) {
   await page.close();
   console.log(`ok   neighbours, ${lang}, ${spoken ? 'spoken, ' : ''}${right ? 'win' : 'lose'}`);
 }
-async function fridge(lang, reads, pick, kind) {
+// `mind` is what the stand-in reads and says. `recap` is what the ending must then show.
+async function fridge(lang, mind, pick, kind, recap) {
   const name = packs.en.langs[lang];
-  answers[name] = reads
-    ? { choice: reads, probabilities: { [reads]: 0.9 } }
-    : { choice: 'unclear', probabilities: {} };
+  minds[name] = { looks: looks('unclear', 0.8), ...mind };
   const page = await open(lang, 3);
   await page.waitForSelector('#chit:not([hidden])', slow);
   await fits(page, 'paper');
@@ -243,20 +271,30 @@ async function fridge(lang, reads, pick, kind) {
   }
   await ending(page, kind);
   assert.ok(await page.isVisible('#picture'), 'the ending shows your note');
-  const mine = sent.findLast((c) => c.body.state.includes(`in ${name},`));
+  if (recap) assert.equal(await page.textContent('#recap li'), recap);
+  const mine = sent.findLast((c) => c.body.images && c.body.state.includes(`in ${name},`));
   assert.match(mine.body.images[0], /^data:image\/jpeg;base64,/);
   await page.close();
-  console.log(`ok   note, ${lang}, ${reads ?? 'unreadable'}, ${kind}`);
+  console.log(`ok   note, ${lang}, ${mind.reads ?? mind.looks?.choice ?? 'unreadable'}, ${kind}`);
 }
 try {
   const games = process.argv.includes('--all')
-    ? languages().flatMap((l) => [() => neighbours(l, true), () => fridge(l, null, 'water', 'win')])
+    ? languages().flatMap((l) => [() => neighbours(l, true), () => fridge(l, {}, 'water', 'win')])
     : [
         () => neighbours('hi', true),
         () => neighbours('en', false),
         () => neighbours('kn', true, true),
-        () => fridge('ta', 'truth', null, 'truth'),
-        () => fridge('ml', null, 'cat', 'lose'),
+        () => fridge('ta', { looks: looks('truth', 0.9) }, null, 'truth'),
+        () => fridge('ml', {}, 'cat', 'lose'),
+        () =>
+          fridge(
+            'hi',
+            { reads: 'Modi', looks: looks('cat', 0.9), says: 'अच्छा, बर्तन कौन धोएगा?' },
+            null,
+            'win',
+            'Modiअच्छा, बर्तन कौन धोएगा?',
+          ),
+        () => fridge('bn', { reads: 'বেড়াল', is: ['cat'] }, null, 'lose'),
       ];
   const player = async () => {
     for (let play; (play = games.shift());) await play();

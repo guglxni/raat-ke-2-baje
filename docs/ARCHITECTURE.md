@@ -19,6 +19,7 @@ The game is a static site. `web/index.html` loads `web/js/main.js`, which loads 
 | `voice.js`    | Finds and plays Mummy's recorded lines                         | `audio`                            |
 | `mic.js`      | The microphone: raw mono sound for whoever subscribes          | Nothing else                       |
 | `listen.js`   | The player's voice into words, through our server              | `mic`                              |
+| `answer.js`   | Asks our server for Mummy's own words                          | `voice`                            |
 | `match.js`    | Which excuse those words are, and which words were said        | Nothing else                       |
 | `util.js`     | Materials, mesh helpers, a damped spring                       | three.js                           |
 
@@ -62,12 +63,13 @@ Each game has a run number. Every step checks that its run is still the current 
 
 A game starts at 12. The limit is 75 (`LIMIT` in `main.js`).
 
-| Event                            | Change                       |
-| -------------------------------- | ---------------------------- |
-| An excuse                        | Its `shak` value             |
-| A different story from last time | 12 more, and Mummy says so   |
-| Silence                          | 25                           |
-| The truth                        | Its `shak` value, below zero |
+| Event                            | Change                            |
+| -------------------------------- | --------------------------------- |
+| An excuse                        | Its `shak` value                  |
+| Your own excuse                  | 12 to 37, judged by Sarvam, or 18 |
+| A different story from last time | 12 more, and Mummy says so        |
+| Silence                          | 25                                |
+| The truth                        | Its `shak` value, below zero      |
 
 "Shak" is Hindi for suspicion. Each excuse has a `story` (`water`, `cat`, `study` or `truth`), which is how Mummy knows you changed it. The truth never counts as changing your story.
 

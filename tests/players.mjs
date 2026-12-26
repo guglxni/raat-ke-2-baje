@@ -82,16 +82,17 @@ Object.assign(process.env, {
   NOTES_A_DAY: '3',
 });
 
-const READ = { choice: 'cat', probabilities: { cat: 0.9 } };
+const PICTURE = { answers: { story: { choice: 'cat', probabilities: { cat: 0.9 } } } };
 let clock = Date.now();
 clock += 24 * 3_600_000 - (clock % (24 * 3_600_000)); // midnight, so the day does not end in the middle
 const minutes = (n) => (clock += n * 60_000);
 const start = async () => {
   const signIn = await createSignIn();
   const players = createPlayers({ signedIn: signIn.signedIn, now: () => clock });
-  const read = async () => ({ ok: true, json: async () => ({ answers: { story: READ } }) });
-  const note = { key: 'test', call: read };
-  return serve(0, '127.0.0.1', createListener({ upstream: standUrl, players }), signIn, note);
+  // Only the picture model answers.
+  const call = async (to, { body }) =>
+    body.includes('"images"') ? Response.json(PICTURE) : new Response('', { status: 503 });
+  return serve(0, '127.0.0.1', createListener({ upstream: standUrl, players }), signIn, { call });
 };
 let { server, url } = await start();
 const stop = () => {
@@ -141,9 +142,9 @@ function person(ip) {
     enter: (email, otp) => post('sign-in/email-otp', { email, otp }),
     leave: () => post('sign-out', {}),
     note: async () => {
-      const body = JSON.stringify({ image: 'data:image/jpeg;base64,AAAA', lang: 'hi' });
-      const r = await go('/api/note', { method: 'POST', body });
-      return r.ok ? (await r.json()).story : r.status;
+      const body = JSON.stringify({ image: 'data:image/jpeg;base64,AAAA', lang: 'hi', place: 'note' });
+      const r = await go('/api/mummy', { method: 'POST', body });
+      return r.ok ? ((await r.json()).story ?? null) : r.status;
     },
     post,
   };

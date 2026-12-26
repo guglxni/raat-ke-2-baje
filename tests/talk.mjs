@@ -101,7 +101,7 @@ const use = {
   listenTo: async () => words,
 };
 process.env.SARVAM_API_KEY = 'test';
-delete process.env.SARVAM_TALK_TTS_MODEL;
+delete process.env.SARVAM_TTS_MODEL;
 const games = async (asked) => {
   const players = createPlayers({
     signedIn: async (req) => (asked ? who : (req.headers['x-player'] ?? 'web')),
@@ -172,9 +172,11 @@ async function play({ person, lang, live, how = 'tap', bad, breaks, end }) {
     issues = [],
     P = packs[lang][person];
   page.on('pageerror', (e) => issues.push(e.message));
+  // The stand-in has no voice, and losing the server is the point of one of these games.
   page.on(
     'console',
-    (m) => m.type() === 'error' && !/ERR_FAILED/.test(breaks ? m.text() : '') && issues.push(m.text()),
+    (m) =>
+      m.type() === 'error' && !(breaks ? /404|ERR_FAILED/ : /404/).test(m.text()) && issues.push(m.text()),
   );
   await page.route('**/speech.json', (r) => r.fulfill({ json: { ready: Boolean(live) } }));
   let answered = 0;

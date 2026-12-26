@@ -10,10 +10,10 @@ const TURN_SECONDS = 360; // of sound. Sending clips instead of a live connectio
 // What else is counted: how many a day for all players together, and for one player.
 const COUNTED = {
   note: { all: 'NOTES_A_DAY', each: 20 }, // notes on the fridge that Sarvam reads
-  talk: { all: 'TALKS_A_DAY', each: 9 }, // conversations started: three of each
-  reply: { all: 'REPLIES_A_DAY', each: 60 }, // answers that Mummy makes up
+  talk: { all: 'TALKS_A_DAY', usual: 60, each: 9 }, // conversations started: three of each
+  reply: { all: 'REPLIES_A_DAY', usual: 500, each: 60 }, // answers that Mummy makes up
 };
-const limit = (name) => Number(process.env[name] || Infinity);
+const limit = (name, usual = Infinity) => Number(process.env[name] || usual);
 
 // Behind a proxy every player seems to have the proxy's address. The proxy adds the real one last.
 export const address = (req) =>
@@ -86,12 +86,12 @@ export function createPlayers({ signedIn = null, now = Date.now } = {}) {
     },
     // False means that the limit is reached, and the game goes on with its script.
     count(kind, p) {
-      const { all, each } = COUNTED[kind];
+      const { all, usual, each } = COUNTED[kind];
       const d = today();
       d.counts ??= {};
       const mine = (d.counts[kind] ??= {});
       const total = Object.values(mine).reduce((a, b) => a + b, 0);
-      if (total >= limit(all) || (mine[p.id] ?? 0) >= each) return false;
+      if (total >= limit(all, usual) || (mine[p.id] ?? 0) >= each) return false;
       mine[p.id] = (mine[p.id] ?? 0) + 1;
       save();
       return true;
