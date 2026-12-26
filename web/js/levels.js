@@ -143,7 +143,10 @@ export function createLevels(game) {
     sfx.tap();
     const image = paper.toDataURL('image/jpeg', 0.85);
     $('picture').src = image;
-    const answer = askMummy({ lang, place: 'note', image });
+    const about = { game: game.game, lang, place: 'note', shak: game.shak, yesterday: game.notebook };
+    let begin;
+    const her = game.watchHer(new Promise((r) => (begin = r)), gone); // once she has her glasses on
+    const answer = askMummy({ ...about, image }, her.onStep);
     world.S.face = true;
     world.focus(world.doorFocus, 1.3);
     world.S.want = 0.5;
@@ -154,8 +157,12 @@ export function createLevels(game) {
     }
     if (gone()) return;
     await game.mummySays([C.reading], '', 0.8);
+    begin();
     let hers = await answer;
+    await her.done();
     if (gone()) return;
+    game.closeMind();
+    world.focus(world.doorFocus, 1.3);
     // Your own words, whatever they are. Only a note that nobody can read has to be read out.
     let note = hers?.text
       ? { ...C.notes.find((n) => n.story === hers.story), story: hers.story, shak: hers.shak, say: hers.text }
@@ -167,10 +174,13 @@ export function createLevels(game) {
       if (gone()) return;
       game.hushVoice();
       if (note) {
-        const live = askMummy({ lang, place: 'note', pick: note });
+        const live = askMummy({ ...about, pick: note }, her.onStep);
         game.say('me', note.say);
         [hers] = await Promise.all([live, wait(1700)]);
+        await her.done();
         if (gone()) return;
+        game.closeMind();
+        world.focus(world.doorFocus, 1.3);
         if (note.story === 'own')
           note = { shak: 40, ...note, ...(hers?.story && { story: hers.story, shak: hers.shak }) };
       }

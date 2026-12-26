@@ -38,6 +38,7 @@
       { "story": "cat", "say": "The cat was hungry.", "shak": 30, "reply": "The cat can light the gas also? Tomorrow I'm putting it in school." },
       { "story": "truth", "say": "I'm hungry, Mummy. Can I make noodles?", "shak": -20, "reply": "Make two packets. I'm also coming." } ] }
   ],
+  "mind": {"title": "Mummy's notebook", "child": "You", "dabba": "The dabba", "matka": "The matka", "stove": "The stove", "cat": "The cat", "window": "The window", "closer": "Coming closer"},
   "changed": "First you told me something else!",
   "tone": {
     "steady": "Very confident voice. Hmm.",

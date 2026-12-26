@@ -838,6 +838,20 @@ export async function createScene(canvas) {
         cam.pull.to = still ? 0 : 1;
       } else cam.pull.to = 0;
     },
+    // Turns to something Mummy is looking at.
+    lookAt(thing) {
+      const place = { dabba: 0, matka: 1, stove: 2, window: 3 }[thing];
+      const to =
+        thing === 'cat'
+          ? this.fridgeFocus
+          : thing === 'child'
+            ? this.kidFocus()
+            : place === 3
+              ? this.windowFocus
+              : null;
+      this.focus(to ?? STATIONS[place].clone().setY(0.9), 1.55);
+      if (thing === 'cat') cat.blame();
+    },
     floorPoint(x, y) {
       ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera);
       return ray.ray.intersectPlane(ground, V(0, 0, 0));

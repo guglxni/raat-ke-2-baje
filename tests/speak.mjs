@@ -158,12 +158,16 @@ const browser = await chromium.launch({
 // Mummy's own answers, from a stand-in: every excuse is an odd one, and gets the same line.
 const REPLY = 'பேய்க்கு பசிக்குமா?';
 const mind = async (url, { body }) => {
-  const { questions } = JSON.parse(body);
+  const { questions, tools } = JSON.parse(body);
   if (questions)
     return Response.json({
       answers: Object.fromEntries(Object.keys(questions).map((q) => [q, { noul: 0.1 }])),
     });
-  if (url.includes('/chat/')) return Response.json({ choices: [{ message: { content: REPLY } }] });
+  if (tools) {
+    const speak = { line: REPLY, then: 'let_go' };
+    const call = { id: 't', type: 'function', function: { name: 'speak', arguments: JSON.stringify(speak) } };
+    return Response.json({ choices: [{ message: { tool_calls: [call] } }] });
+  }
   return new Response('', { status: 503 }); // no voice: the bubble alone
 };
 // A pick is a story of the script, null for silence, or { own: words }.
