@@ -89,6 +89,7 @@ export function start(who, lang) {
     lang,
     c,
     topic: 0,
+    asked: 1, // times they have asked about this topic
     shak: 12,
     turns: 0,
     messages: [],
@@ -135,6 +136,19 @@ export async function answer(s, heard, tone, use = { chat, decide }) {
   let scene,
     fallback = lines.no;
   const repeat = () => (s.asking ? c.code : (c.topics[s.topic].again ?? c.topics[s.topic].ask));
+  // On to the next thing they want to know, whatever they thought of the answer.
+  const moveOn = (react) => {
+    s.topic++;
+    s.asked = 1;
+    if (s.topic < c.topics.length) {
+      scene = `${react} ${c.topics[s.topic].ask}`;
+      fallback = lines.rounds[s.topic].ask;
+    } else if (c.code) {
+      s.asking = true;
+      scene = `${react} ${c.code}`;
+      fallback = lines.code;
+    } else finish('win', c.win);
+  };
   const finish = (end, how) => {
     s.end = end;
     scene = how;
@@ -144,10 +158,6 @@ export async function answer(s, heard, tone, use = { chat, decide }) {
   if (!heard) {
     s.shak += COST.silent;
     scene = `The child said nothing. Wonder aloud about the silence. ${repeat()}`;
-  } else if (tone === 'whisper' && c.whisper) {
-    s.shak += COST.whisper;
-    scene = c.whisper;
-    fallback = lines.louder;
   } else {
     const events = Object.entries(c.events);
     const topic = c.topics[s.topic];
@@ -178,27 +188,27 @@ export async function answer(s, heard, tone, use = { chat, decide }) {
     const event = yes('off') ? null : events.find(([k, e]) => yes(k, SURE_OVER[e.end] ?? SURE_BAD))?.[1];
     if (right) finish('win', c.win);
     else if (event?.end) finish(event.end, event.scene);
-    else if (event) {
-      s.shak += event.shak;
-      scene = event.scene + ' ' + repeat();
-    } else if (s.asking) {
-      s.shak += COST.dodge;
-      scene = c.wrongCode;
-    } else if (yes('settles') && !yes('off')) {
-      s.child.push(heard);
-      s.topic++;
-      s.shak -= 4;
-      if (s.topic < c.topics.length) {
-        scene = `You accept that answer, with a tease. ${c.topics[s.topic].ask}`;
-        fallback = lines.rounds[s.topic].ask;
-      } else if (c.code) {
-        s.asking = true;
-        scene = c.code;
-        fallback = lines.code;
-      } else finish('win', c.win);
+    else if (s.asking) {
+      s.shak += event?.shak ?? COST.dodge;
+      scene = event ? `${event.scene} ${repeat()}` : c.wrongCode;
     } else {
-      s.shak += COST.dodge;
-      scene = `The child did not answer that. Point it out in a funny way. ${repeat()}`;
+      const settled = yes('settles') && !yes('off');
+      if (settled) s.child.push(heard);
+      // The same question twice is a joke, three times is a broken game. So a silly answer costs suspicion and the
+      // talk goes on, and somebody who never answers is asked once more, differently, before they give up on it.
+      s.shak += event?.shak ?? (settled ? -4 : (tapped?.shak ?? COST.dodge));
+      if (settled) moveOn(event?.scene ?? 'You accept that answer, with a tease.');
+      else if (tapped) moveOn(c.silly);
+      else if (s.asked > 1)
+        moveOn(event?.scene ?? 'Still no real answer. Give up on that question with a funny remark.');
+      else {
+        s.asked++;
+        scene = `${event?.scene ?? 'The child did not answer your question. React to what they did say.'} Then ask about it once more in new words, from a funny new angle: ${repeat()}`;
+      }
+    }
+    if (tone === 'whisper' && c.whisper) {
+      s.shak += COST.whisper;
+      if (!s.end) scene = `${c.whisper} ${scene}`;
     }
   }
   s.shak = Math.max(0, s.shak);

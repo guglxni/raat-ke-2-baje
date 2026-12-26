@@ -79,14 +79,16 @@ There are two ways through a conversation:
 | --------------------------------------- | -------------------------------------------- |
 | An answer that settles the topic        | 4 less                                       |
 | Live: no real answer, or the wrong code | 12                                           |
-| Live: a whisper to Nani or the watchman | 4                                            |
+| Live: a whisper to Nani or the watchman | 4 more                                       |
 | Live: an illness, an insult, or blood   | 20, 24 or 18                                 |
 | Live: shouting                          | 18 more                                      |
-| Script: a bad answer                    | Its `shak` value, or the end when 60 or more |
+| A bad answer, tapped                    | Its `shak` value, or the end when 60 or more |
 | Script: the wrong delivery code         | 30                                           |
 | Silence                                 | 16                                           |
 
-Three settled topics win. The watchman also wants the delivery code. Offering to fetch Mummy loses at once, and so does a live talk that has not ended after nine answers.
+Nobody asks the same thing for ever. A silly answer raises the suspicion and the talk goes on. In a live talk, somebody who does not answer is asked once more in new words, and then the talk goes on as well. Only silence and a wrong code bring the same question back.
+
+Three topics win. The watchman also wants the delivery code. Offering to fetch Mummy loses at once, and so does a live talk that has not ended after nine answers.
 
 ## Suspicion
 

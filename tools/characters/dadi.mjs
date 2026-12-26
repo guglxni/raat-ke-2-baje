@@ -53,7 +53,7 @@ export default {
     scare: {
       is: 'Is the child shouting, or describing something violent or bloody?',
       shak: 18,
-      scene: 'That woke you right up. Complain in a funny way and ask for something gentler.',
+      scene: 'That woke you right up. Complain in a funny way.',
     },
     confess: {
       is: 'Does the child say that they themselves are hungry, or making or eating noodles or Maggi tonight?',
@@ -63,5 +63,6 @@ export default {
     },
   },
   win: 'You are falling asleep. Say one last sleepy, funny thing about the story and drift off. No question.',
+  silly: 'That is no story. Complain, and make up that part yourself in a few silly words.',
   whisper: null, // whispering is right for a bedtime story
 };

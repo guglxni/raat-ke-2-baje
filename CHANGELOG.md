@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Nani, the watchman and Dadi no longer ask the same question again and again after a silly or whispered answer. They joke about it, grow more suspicious, and go on.
 - Play again goes back to the title, where you can pick another language.
 - The microphone icon no longer fills the card in Safari.
 - The game starts even when the browser never opens the microphone.

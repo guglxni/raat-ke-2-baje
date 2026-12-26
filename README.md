@@ -71,7 +71,7 @@ Pick a level on the title card. Winning one offers the next.
 
 And three where you say or type whatever you like:
 
-- **Nani's call.** The landline rings at 2 AM. Nani wants to know why you are awake, what you ate, and where Mummy is. Don't whisper: she can't hear you.
+- **Nani's call.** The landline rings at 2 AM. Nani wants to know why you are awake, what you ate, and where Mummy is. Don't whisper: that makes her suspicious.
 - **The gate.** Your noodles are outside and the watchman won't open. Talk him round, then read him the delivery code.
 - **Dadi's story.** She can't sleep. Make up a story while she interrupts, until she snores.
 

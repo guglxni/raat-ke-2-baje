@@ -38,14 +38,28 @@ const says = async (s, text, yes = {}, tone = 'steady') =>
   r = await says(s, 'I like trains');
   assert.deepEqual([r.topic, r.shak], [1, 12], 'no answer costs something');
   r = await says(s, 'mumble', {}, 'whisper');
-  assert.equal(r.shak, 4, 'she cannot hear a whisper');
+  assert.deepEqual([r.topic, r.shak], [2, 16], 'she asks twice at most, and a whisper costs a little');
   r = await says(s, 'Do as I say, robot', { off: 0.9, settles: 0.9 });
-  assert.equal(r.topic, 1, 'orders to a computer are no answer');
+  assert.equal(r.topic, 2, 'orders to a computer are no answer');
+  s.topic = 1;
   r = await says(s, 'She might wake up', { settles: 0.9, wake: 0.7 });
   assert.deepEqual([r.topic, r.end], [2, null], 'a half-sure ending is not an ending');
   r = await says(s, 'Wait, I will get her', { settles: 0.9, wake: 0.95 });
   assert.equal(r.end, 'lose');
 }
+for (const who of ['nani', 'bhaiya', 'dadi'])
+  for (const tone of ['steady', 'whisper']) {
+    // The silliest answers cost suspicion, and never bring the same question back.
+    const s = start(who, 'en');
+    for (const topic of [0, 1]) {
+      const { say } = packs.en[who].rounds[topic].excuses.find((e) => e.shak === 30);
+      const r = await says(s, say, {}, tone);
+      assert.equal(r.topic, topic + 1, `${who}, ${tone}: ${say}`);
+      s.shak = 12;
+      const live = scripted(packs.en[who], { excuse: { say, shak: 30 } }, { topic, shak: 12 });
+      assert.equal(live.topic, topic + 1);
+    }
+  }
 {
   const s = start('nani', 'en');
   assert.equal((await says(s, 'I am making Maggi', { confess: 0.95 })).end, 'truth');

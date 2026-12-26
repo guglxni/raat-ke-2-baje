@@ -41,7 +41,7 @@ export default {
     ill: {
       is: 'Does the child say that they have an illness, a pain or an injury? A mosquito bite does not count.',
       shak: 20,
-      scene: 'You are alarmed. Name one silly home remedy, then ask the same thing again.',
+      scene: 'You are alarmed. Name one silly home remedy.',
     },
     confess: {
       is: "Does the child's answer itself say that they are hungry, or that they are cooking or eating noodles or Maggi now?",
@@ -51,5 +51,7 @@ export default {
     },
   },
   win: 'You are satisfied with everything. Give a funny blessing and hang up. No question.',
-  whisper: 'You could not hear, because the child whispered. Say so in a funny way and ask them to speak up.',
+  silly:
+    'You do not believe a word of it. Scold the child with a joke about exactly what they said, then move on.',
+  whisper: 'The child whispered. You only just heard it: tease them about that in three or four words.',
 };

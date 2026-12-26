@@ -334,9 +334,10 @@ export function scripted(P, answer, { topic, asking, code, shak }) {
   if (!e) return out([now()], 0); // typed just when the server went away
   if (e.story === 'truth') return out([P.bye.truth], e.shak, 'truth');
   if (e.shak >= WAKES) return out([P.bye.lose], Math.max(e.shak, 75 - shak), 'lose');
-  if (e.shak > 0) return wrong(e.shak, P.no);
+  if (shak + e.shak >= 75) return out([P.bye.lose], e.shak, 'lose');
+  // A silly answer costs suspicion, but the talk goes on. The watchman's "no" asks to hear it again, so he says "yes".
   topic++;
-  if (topic < P.rounds.length) return out([P.yes, now()], e.shak);
+  if (topic < P.rounds.length) return out([e.shak > 0 && !P.code ? P.no : P.yes, now()], e.shak);
   topic = P.rounds.length - 1; // the last one stays on screen
   if (!P.code) return out([P.bye.win], e.shak, 'win');
   asking = true;

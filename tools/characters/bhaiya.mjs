@@ -48,7 +48,7 @@ export default {
     rude: {
       is: 'Does the child insult or threaten the watchman?',
       shak: 24,
-      scene: 'Your feelings are hurt and you get louder. Demand respect, then ask the same thing again.',
+      scene: 'Your feelings are hurt and you get louder. Demand respect.',
     },
     confess: {
       is: "Does the child's answer itself say that Mummy does not know about this, or must not find out?",
@@ -58,5 +58,7 @@ export default {
     },
   },
   win: 'The code is right. Open the gate like a film hero and send the child off with the noodles. No question.',
-  whisper: 'You could not hear the whisper. Say something funny about it and ask the child to say it again.',
+  silly:
+    'You do not believe a word of it, but you write it in your register. Joke about exactly what the child said, then move on.',
+  whisper: 'The child whispered. You only just heard it: tease them about that in three or four words.',
 };
