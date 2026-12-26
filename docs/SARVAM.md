@@ -1,6 +1,6 @@
 # How Sarvam fits
 
-**Status, 25 December 2026: Mummy speaks all 11 languages.** `npm run voice` recorded all 286 scripted lines, hers and the neighbours', and the game plays them. Sarvam speech to text heard the right words in every recording. No native speaker has judged how she sounds yet. Players can say the excuses aloud, see [Your voice](#your-voice), and the game [judges how they said it](#judging-how-you-said-it). Everything else on this page is the plan, and it will be corrected as each part lands. `hello_sarvam.py` is one chat call for checking a key.
+**Status, 25 December 2026: Mummy speaks all 11 languages.** `npm run voice` recorded all 286 scripted lines, hers and the neighbours', and the game plays them. Sarvam speech to text heard the right words in every recording. No native speaker has judged how she sounds yet. Players can say the excuses aloud, see [Your voice](#your-voice), and the game [judges how they said it](#judging-how-you-said-it). With a key she also [answers in her own words](#mummy-answers-in-her-own-words). Sharing a recording is still only planned. `hello_sarvam.py` is one chat call for checking a key.
 
 ## The idea
 
@@ -36,7 +36,7 @@ sequenceDiagram
 
 ## Mummy's voice
 
-Her scripted lines never change during a game, so they are recorded once and shipped as files. That means no waiting, no cost per player and no key on a server. Live replies will need the server in the diagram above.
+Her scripted lines never change during a game, so they are recorded once and shipped as files. That means no waiting, no cost per player and no key on a server. Her live answers are [made by our server](#mummy-answers-in-her-own-words).
 
 1. Put `SARVAM_API_KEY` in `.env`.
 2. Pick a speaker from [Sarvam's voice list](https://docs.sarvam.ai/api/models/bulbul). Compare a few with `npm run voice -- hi --try=name1,name2`, which saves a question, a reply and a shout from each in `test-results/voices`.
@@ -69,17 +69,40 @@ Three aunties call out in three languages, using the recordings above. For the s
 
 No native reader has checked the clues yet.
 
+## Mummy answers in her own words
+
+`POST /api/mummy` on our server takes the note or the excuse, and returns what kind of story it is, what it costs, her line and the sound of it. The browser starts asking while she walks to the kitchen, so the footsteps hide most of the wait. Three files do the work:
+
+| File               | Job                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------- |
+| `tools/sarvam.mjs` | Every call to the thinking and speaking models: `decide`, `chat`, `voice`, `guard`    |
+| `tools/note.mjs`   | Reads the drawing                                                                     |
+| `tools/mummy.mjs`  | Who she is, how she judges and how she answers. Change `PERSON` and `ANGLES` to taste |
+
+1. **Judge.** [Prism](https://docs.sarvam.ai/api/token-factory/decisions-api) answers short yes/no questions: does the child own up, blame a cat, contradict something said earlier, swear? The code turns those into a story and a score. The four stories of the script cost what the language pack says. Anything else costs 12 to 22 at the door and 30 to 45 on a note, 15 more if it is rude and 5 less with a sorry.
+2. **Answer.** `sarvam-105b-conversations` writes one short line in the player's language and script. It sees what the player said earlier and what she already answered, and gets a random angle, so the same excuse does not get the same joke twice.
+3. **Speak.** Sarvam text to speech says it. Set `SARVAM_TTS_MODEL` to the model that the speakers in the table above belong to. Without it she uses a voice of Sarvam's default model, which is not the one in the recordings.
+
+A line that is too long or in the wrong script is thrown away. Names of gods and religions never reach the writing model: she only says that such names are not for excuses. If a step fails or takes too long, the scripted line plays. Scripted excuses get a fresh answer too.
+
+A player who speaks can say anything, not only the three excuses. When the words match none of them, they count as the player's own excuse.
+
+A whole answer took about 2 seconds when 4 ran at once. The limits are `REPLIES_A_DAY` (500 if it is empty) and 60 for one player. An answer costs about 20 to 30 paise, nearly all of it for the voice, going by [Sarvam's prices](https://docs.sarvam.ai/api/getting-started/pricing) in December 2026.
+
 ## The note on the fridge
 
-The browser sends the drawing to `POST /api/note` on our server (`tools/note.mjs`). The server sends it to Sarvam's [Decisions API](https://docs.sarvam.ai/api/token-factory/decisions-api), with a model that reads images, and asks one question with four answers: it owns up, it says water, it blames the cat, or it can't be read. The game gets one of those words and nothing else, and its score comes from the language pack.
+Two models look at the drawing at the same time:
 
-With a plain description of each answer, the model took most notes in the southern scripts for a confession. So each answer also carries the player's own lines from the language pack, which shows it what the words look like.
+- **One copies the words**, whatever they are, with a model that reads images (`SARVAM_READ_MODEL`). Mummy then answers those words.
+- **One says which scripted note it looks like**, with the Decisions API (`SARVAM_NOTE_MODEL`). It only counts when the copy failed and it is at least 55% sure.
 
-Below 55% certainty, after 6 seconds, or without a server, Mummy says she can't read it and asks what it says. That is also what a static host such as GitHub Pages gets.
+If neither works, Mummy says she can't read it and asks what it says. That is also what a static host such as GitHub Pages gets.
 
-**Tested with the real service on 26 December 2026**, on 70 pictures in handwriting-style fonts, in all 11 languages. It read 52 correctly, asked about 17 and got one wrong. Odia is the weakest: it asked about most of those notes. The certainty limit was chosen on the same pictures, and real fingers are messier than fonts, so expect it to ask more often in play. An answer takes about half a second.
+Before this, only the second model was asked, so the game could not know any words outside its three notes. "Modi" was unreadable, and whatever the player then tapped was shown as if it had been on the paper.
 
-The server refuses other websites, and online also players who have not signed in. It stops at 20 notes a minute and at `NOTES_A_DAY`, so that nobody can spend the key. A note is not stored. `SARVAM_NOTE_MODEL` changes the model.
+**Tested with the real service on 26 December 2026**, on 48 pictures in handwriting-style fonts in all 11 languages, 15 of them with words that are not in the game, and one note drawn by a player. The game understood 46 of them, could not read one and took two Odia notes for something else. We compared four models that read images: the one we use copied 89% of the letters, the others 69 to 73%. Odia is the weakest. Real fingers are messier than fonts, so expect more mistakes in play.
+
+The server refuses other websites, and online also players who have not signed in. It stops at 40 requests a minute from one address, at 20 notes a day for one player and at `NOTES_A_DAY` for all. A note is not stored.
 
 ## Your voice
 

@@ -36,7 +36,6 @@ const QUESTIONS = {
   sorry: ask('Does the child apologise, or say something loving to their mother?'),
   rude: ask('Is the child insulting or swearing at somebody?'),
   holy: ask('Does the excuse name a god, a prophet, a holy person or a religion?'),
-  words: ask('Are these real words that a person could have meant, even a single name?'),
   believable: ask('Could this excuse be true in an ordinary home?'),
 };
 
@@ -75,7 +74,6 @@ export async function judge({ text, lang, place, round = 0, past = [] }, options
     (is('sorry', 0.6) && known !== 'truth' ? 5 : 0);
   return {
     story: known ?? 'own',
-    clear: is('words'),
     holy: is('holy', 0.4),
     shak,
     changed: known !== 'truth' && is('changed', 0.7),
@@ -185,8 +183,9 @@ export async function handleMummy(req, res, players, options) {
   let verdict = scripted
     ? { story: scripted.story, shak: scripted.shak, changed: body.changed === true }
     : text && (await judge({ text, lang, place, round, past }, options));
-  // The copy failed or makes no sense, but the picture clearly looks like one of the scripted notes.
-  if (looks?.sure >= 0.55 && (!verdict || (verdict.story === 'own' && !verdict.clear))) {
+  // The words could not be copied, but the picture clearly looks like one of the scripted notes. Words that were
+  // copied always win, however odd they are, or Mummy answers something that the player never wrote.
+  if (!text && looks.sure >= 0.55) {
     const e = pack.chit.notes.find((n) => n.story === looks.story);
     text = e.say;
     verdict = { story: e.story, shak: e.shak, changed: false };

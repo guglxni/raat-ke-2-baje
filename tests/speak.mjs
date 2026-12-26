@@ -161,9 +161,7 @@ const mind = async (url, { body }) => {
   const { questions } = JSON.parse(body);
   if (questions)
     return Response.json({
-      answers: Object.fromEntries(
-        Object.keys(questions).map((q) => [q, { noul: q === 'words' ? 0.9 : 0.1 }]),
-      ),
+      answers: Object.fromEntries(Object.keys(questions).map((q) => [q, { noul: 0.1 }])),
     });
   if (url.includes('/chat/')) return Response.json({ choices: [{ message: { content: REPLY } }] });
   return new Response('', { status: 503 }); // no voice: the bubble alone

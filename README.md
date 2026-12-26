@@ -65,7 +65,7 @@ There are three endings: caught, got away with it, and the two-packet win.
 Pick a level on the title card. Winning one offers the next.
 
 - **Neighbours.** The cooker whistle woke three aunties, and each shouts in a different Indian language. Work out which one, and the kid hushes her in it. First you see her own script, then her words in your script, then you only hear her. Two mistakes wake Mummy.
-- **The note.** The noodles are gone. Write Mummy a note with your finger and stick it on the fridge. Own up, claim you only drank water, or blame the cat. If she can't read it, she asks you what it says.
+- **The note.** The noodles are gone. Write Mummy a note with your finger and stick it on the fridge. Own up, blame the cat, or write anything you like. If she can't read it, she asks you what it says.
 
 ## Screens
 
@@ -178,16 +178,16 @@ npm start                        # with a key in .env, Sarvam reads the note on 
 | Neighbours level, with the recorded voices              | Working in all 11 languages                             |
 | Neighbours' words in your script (transliteration)      | Working, not checked by readers                         |
 | The note on the fridge, with Mummy asking what it says  | Working in all 11 languages                             |
-| Sarvam reading your handwriting (Decisions API)         | Working with a key, Odia is weak                        |
+| Sarvam reading your handwriting, any words              | Working with a key, Odia is weak                        |
 | Neighbours' answers and Mummy's note lines, out loud    | Working in all 11 languages                             |
 | Saying one of the three excuses (Sarvam speech to text) | Working with `npm start` and a key                      |
 | Saying your answer aloud in the two later levels        | Tested with a stand-in, not with the real service       |
 | Judging how you say it (loudness, pauses, pitch)        | Working on test audio, limits not tuned on real players |
-| Making up your own excuse                               | Planned                                                 |
-| Mummy replying to what you really said (Sarvam chat)    | Planned                                                 |
+| Making up your own excuse, written or spoken            | Working with a key, speaking not yet tried by a person  |
+| Mummy replying to what you really said (Sarvam chat)    | Working in all 11 languages with a key                  |
 | Sharing the recording of your worst excuse              | Planned                                                 |
 
-Mummy's lines are scripted for now, and she speaks the ones that have been recorded. [docs/SARVAM.md](docs/SARVAM.md) explains how each Sarvam product fits, and what the game does when one is slow or down.
+Without a key Mummy's lines are scripted, and she speaks the ones that have been recorded. With a key she makes up her answers. [docs/SARVAM.md](docs/SARVAM.md) explains how each Sarvam product fits, and what the game does when one is slow or down.
 
 ## How it is built
 

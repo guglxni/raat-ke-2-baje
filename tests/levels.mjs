@@ -87,13 +87,13 @@ const call = async (to, { headers, body }) => {
 };
 const ai = { call };
 const looks = (story, sure) => ({ choice: story, probabilities: { [story]: sure } });
-minds.Hindi = { reads: 'मोदी', looks: looks('unclear', 0.8), is: ['words'], says: '"किसने खाया?"' };
+minds.Hindi = { reads: 'मोदी', looks: looks('unclear', 0.8), says: '"किसने खाया?"' };
 assert.deepEqual(await readNote({ image: 'x', lang: 'hi' }, ai), { text: 'मोदी', looks: null });
 const said = { text: 'मोदी', lang: 'hi', place: 'note' };
 const verdict = await judge(said, ai);
 assert.deepEqual([verdict.story, verdict.shak], ['own', 45], 'no story of the script, so not water');
 assert.equal(await answer({ ...said, verdict }, ai), 'किसने खाया?', 'without the quotation marks');
-minds.Hindi.is = ['words', 'cat'];
+minds.Hindi.is = ['cat'];
 assert.equal((await judge(said, ai)).shak, 70, 'a cat costs what the language pack says');
 assert.equal((await judge({ ...said, place: 'door' }, ai)).shak, 25);
 minds.Hindi.is = ['holy'];
@@ -289,12 +289,12 @@ try {
         () =>
           fridge(
             'hi',
-            { reads: 'Modi', is: ['words'], says: 'अच्छा, बर्तन कौन धोएगा?' },
+            { reads: 'Modi', looks: looks('cat', 0.9), says: 'अच्छा, बर्तन कौन धोएगा?' },
             null,
             'win',
             'Modiअच्छा, बर्तन कौन धोएगा?',
           ),
-        () => fridge('bn', { reads: 'বেড়াল', is: ['words', 'cat'] }, null, 'lose'),
+        () => fridge('bn', { reads: 'বেড়াল', is: ['cat'] }, null, 'lose'),
       ];
   const player = async () => {
     for (let play; (play = games.shift());) await play();
