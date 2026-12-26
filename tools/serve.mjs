@@ -37,7 +37,7 @@ export function serve(
       if (path === '/api/note' && req.method === 'POST') {
         const player = await listener.players.who(req);
         if (!player) return res.writeHead(401).end();
-        return await handleNote(req, res, { ...note, allow: () => listener.players.note(player) });
+        return await handleNote(req, res, { ...note, allow: () => listener.players.count('note', player) });
       }
       if (path === '/listen') return await listener.clip(req, res);
       if (path === '/speech.json')

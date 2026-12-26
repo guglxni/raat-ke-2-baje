@@ -7,7 +7,12 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 const TURN_MS = 15 * 60_000;
 const GRACE_MS = 3 * 60_000; // to finish the last game of the last turn
 const TURN_SECONDS = 360; // of sound. Sending clips instead of a live connection uses more, so there is slack
-const NOTES_EACH = 20; // a day
+// What else is counted: how many a day for all players together, and for one player.
+const COUNTED = {
+  note: { all: 'NOTES_A_DAY', each: 20 }, // notes on the fridge that Sarvam reads
+  talk: { all: 'TALKS_A_DAY', each: 3 }, // conversations started
+  reply: { all: 'REPLIES_A_DAY', each: 60 }, // answers that Mummy makes up
+};
 const limit = (name) => Number(process.env[name] || Infinity);
 
 // Behind a proxy every player seems to have the proxy's address. The proxy adds the real one last.
@@ -79,13 +84,15 @@ export function createPlayers({ signedIn = null, now = Date.now } = {}) {
       save();
       return true;
     },
-    // Counts a note on the fridge that Sarvam is asked to read. False means that Mummy has to ask what it says.
-    note(p) {
+    // False means that the limit is reached, and the game goes on with its script.
+    count(kind, p) {
+      const { all, each } = COUNTED[kind];
       const d = today();
-      d.notes ??= {};
-      const all = Object.values(d.notes).reduce((a, b) => a + b, 0);
-      if (all >= limit('NOTES_A_DAY') || (d.notes[p.id] ?? 0) >= NOTES_EACH) return false;
-      d.notes[p.id] = (d.notes[p.id] ?? 0) + 1;
+      d.counts ??= {};
+      const mine = (d.counts[kind] ??= {});
+      const total = Object.values(mine).reduce((a, b) => a + b, 0);
+      if (total >= limit(all) || (mine[p.id] ?? 0) >= each) return false;
+      mine[p.id] = (mine[p.id] ?? 0) + 1;
       save();
       return true;
     },
