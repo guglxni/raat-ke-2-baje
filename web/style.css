@@ -472,7 +472,8 @@ svg .thick {
   background: var(--razai);
   color: #fff;
 }
-#bubble.out::after {
+#bubble.out::after,
+#bubble.her::after {
   left: calc(var(--tail, 50%) - 6px);
 }
 #bubble.me::after {
@@ -665,6 +666,52 @@ svg .thick {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* a conversation: your own words, and the delivery code that came on your phone */
+#ownWords {
+  display: flex;
+  gap: 8px;
+  margin-top: 13px;
+}
+#ownInput {
+  flex: 1;
+  min-width: 0;
+  min-height: 50px;
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--steel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#ownSend {
+  min-height: 50px;
+  padding: 4px 16px;
+  border-radius: 15px;
+  background: var(--razai);
+  color: #fff;
+  box-shadow: 0 5px 0 #8f2412;
+}
+#slip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 6px 12px;
+  padding: 7px 16px;
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--steel);
+}
+#slip b {
+  color: var(--bulb);
+  font-size: 27px;
+  line-height: 1.2;
+  letter-spacing: 0.18em;
 }
 
 /* the note on the fridge */
@@ -1084,6 +1131,7 @@ svg .thick {
   }
   #answerLabel {
     line-height: 1.2;
+    white-space: normal;
   }
   #card:is(.lose, .win, .truth) h1 {
     font-size: clamp(30px, 8.6vw, 40px);

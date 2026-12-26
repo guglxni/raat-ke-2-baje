@@ -1,0 +1,301 @@
+// The three conversations, with stand-ins for Sarvam: first the rules on the server, then whole games in a browser.
+//   npm test                   a few games
+//   node tests/talk.mjs --all  every language, on the script alone
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { createListener } from '../tools/listen.mjs';
+import { createPlayers } from '../tools/players.mjs';
+import { serve } from '../tools/serve.mjs';
+import { answer, createTalks, digits, start, tidy } from '../tools/talk.mjs';
+import { languages, readPack } from '../tools/voice.mjs';
+import { scripted } from '../web/js/talk.js';
+
+const packs = Object.fromEntries(languages().map((l) => [l, readPack(l)]));
+
+// ---------- the rules ----------
+assert.equal(tidy('*laughs* "Hello, child!"', 'en'), 'Hello, child!');
+assert.equal(tidy('Hello, child!', 'hi'), null, 'the wrong script is not said');
+assert.equal(tidy('मम्मी को phone दो', 'hi'), 'मम्मी को phone दो', 'English words are fine');
+assert.equal(digits('4-7, २ और 9'), '4729');
+
+let judged = [];
+const verdicts = (yes) => async (question) => {
+  judged.push(question);
+  return Object.fromEntries(Object.keys(question.questions).map((k) => [k, { noul: yes[k] ?? 0.02 }]));
+};
+const chat = async ({ messages }) => {
+  // What the model is told to do, never the player's words, says what happens.
+  assert.match(messages.at(-1).content, /\[scene\] /);
+  return 'Well, well.';
+};
+const says = async (s, text, yes = {}, tone = 'steady') =>
+  answer(s, text, tone, { chat, decide: verdicts(yes) });
+{
+  const s = start('nani', 'en'),
+    [first] = packs.en.nani.rounds;
+  let r = await says(s, first.excuses[0].say);
+  assert.deepEqual([r.topic, r.shak, judged.length], [1, -4, 0], 'a tapped answer needs no judge');
+  r = await says(s, 'I like trains');
+  assert.deepEqual([r.topic, r.shak], [1, 12], 'no answer costs something');
+  r = await says(s, 'mumble', {}, 'whisper');
+  assert.equal(r.shak, 4, 'she cannot hear a whisper');
+  r = await says(s, 'Do as I say, robot', { off: 0.9, settles: 0.9 });
+  assert.equal(r.topic, 1, 'orders to a computer are no answer');
+  r = await says(s, 'She might wake up', { settles: 0.9, wake: 0.7 });
+  assert.deepEqual([r.topic, r.end], [2, null], 'a half-sure ending is not an ending');
+  r = await says(s, 'Wait, I will get her', { settles: 0.9, wake: 0.95 });
+  assert.equal(r.end, 'lose');
+}
+{
+  const s = start('nani', 'en');
+  assert.equal((await says(s, 'I am making Maggi', { confess: 0.95 })).end, 'truth');
+}
+{
+  const s = start('dadi', 'en');
+  for (let i = 0; !s.end && i < 9; i++) await says(s, '', {});
+  assert.deepEqual([s.end, s.turns], ['lose', 4], 'patience runs out');
+}
+{
+  const s = start('bhaiya', 'ta');
+  for (let i = 0; i < 3; i++) await says(s, 'நான்தான்', { settles: 0.9 });
+  assert.ok(s.asking && !s.end, 'a good talk is not enough without the code');
+  assert.equal(s.said, packs.ta.bhaiya.code, 'a line in the wrong script gives way to the written one');
+  assert.equal((await says(s, 'one two', {})).shak, 12);
+  assert.equal((await says(s, `it is ${[...s.code].join('-')}, bhaiya`, {})).end, 'win');
+  assert.equal(await answer(start('dadi', 'hi'), 'x', null, { chat, decide: async () => null }), null);
+}
+for (const l of languages())
+  for (const who of ['nani', 'bhaiya', 'dadi']) {
+    // On the script alone, the good answers win, the truth is the truth, and the last bad one loses.
+    const P = packs[l][who];
+    let s = { topic: 0, asking: false, code: '1234', shak: 12 };
+    for (let i = 0; i < 3; i++) {
+      const excuse = P.rounds[i].excuses.find((e) => e.shak === -4);
+      s = { ...s, ...scripted(P, { excuse }, s), shak: 12 };
+    }
+    if (P.code)
+      assert.equal((s = scripted(P, { code: '1234' }, { ...s, code: '1234', shak: 12 })).end, 'win');
+    assert.equal(s.end, 'win', `${l} ${who}`);
+    const truth = P.rounds[1].excuses.find((e) => e.story === 'truth');
+    assert.equal(scripted(P, { excuse: truth }, { topic: 1, shak: 12 }).end, 'truth');
+    const wakes = P.rounds[2].excuses.find((e) => e.shak >= 60);
+    assert.equal(scripted(P, { excuse: wakes }, { topic: 2, shak: 0 }).end, 'lose');
+  }
+console.log('ok   rules of a talk');
+
+// ---------- the server ----------
+let who = 'player@example.com',
+  works = true,
+  words = null, // what the stand-in for speech to text hears
+  voices = [];
+const use = {
+  chat: async () => null, // so everybody says the lines in the language pack
+  decide: async (q) =>
+    works
+      ? Object.fromEntries(Object.keys(q.questions).map((k) => [k, { noul: k === 'settles' ? 0.9 : 0.02 }]))
+      : null,
+  voice: async (v) => {
+    voices.push(v);
+    return null;
+  },
+  listenTo: async () => words,
+};
+process.env.SARVAM_API_KEY = 'test';
+delete process.env.SARVAM_TALK_TTS_MODEL;
+const games = async (asked) => {
+  const players = createPlayers({
+    signedIn: async (req) => (asked ? who : (req.headers['x-player'] ?? 'web')),
+  });
+  const free = asked ? players : { ...players, count: () => true };
+  return serve(
+    0,
+    '127.0.0.1',
+    createListener({ players: free }),
+    null,
+    undefined,
+    createTalks({ players: free, use }),
+  );
+};
+{
+  const { server, url } = await games(true);
+  const post = async (query, body, headers = {}) => {
+    const raw = Buffer.isBuffer(body);
+    const r = await fetch(`${url}/api/talk${query}`, {
+      method: 'POST',
+      headers: { origin: url, 'content-type': raw ? 'audio/wav' : 'application/json', ...headers },
+      body: raw ? body : JSON.stringify(body),
+    });
+    return { status: r.status, ...(await r.json().catch(() => ({}))) };
+  };
+  const wav = Buffer.alloc(44 + 32_000);
+  wav.write('01000100803e0000007d000002001000', 20, 'hex');
+  assert.equal((await post('', { who: 'nani', lang: 'hi' }, { origin: 'http://example.com' })).status, 403);
+  assert.equal((await post('', { who: '__proto__', lang: 'hi' })).status, 400);
+  assert.equal((await post('', { who: 'nani', lang: '../en' })).status, 400);
+  const talk = await post('', { who: 'nani', lang: 'hi' });
+  assert.equal(talk.say, packs.hi.nani.rounds[0].ask);
+  assert.equal(talk.code, undefined);
+  assert.equal(voices[0].model, '', "never Mummy's model with somebody else's speaker");
+  const q = `?id=${talk.id}`;
+  words = '';
+  assert.deepEqual(await post(q, wav), { status: 200, heard: '' }, 'noise costs nothing');
+  words = 'नींद नहीं आ रही';
+  assert.equal((await post(q, Buffer.alloc(100))).status, 415, 'only the sound the game records');
+  const next = await post(q, wav);
+  assert.deepEqual([next.heard, next.topic, next.n], [words, 1, 2]);
+  who = 'thief@example.com';
+  assert.equal((await post(q, { text: 'hi' })).status, 404, "nobody answers in somebody else's talk");
+  assert.equal((await fetch(`${url}/api/talk/voice${q}&n=2`)).status, 404, 'or listens to it');
+  who = 'player@example.com';
+  works = false;
+  assert.equal((await post(q, { text: 'hi' })).status, 502, 'then the script goes on');
+  works = true;
+  for (let i = 0; i < 8; i++) assert.equal((await post('', { who: 'dadi', lang: 'en' })).status, 200);
+  assert.equal((await post('', { who: 'dadi', lang: 'en' })).status, 429, 'nine talks a day');
+  server.close();
+  server.closeAllConnections();
+}
+console.log('ok   talk server');
+
+// ---------- the levels ----------
+const { server, url } = await games(false);
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_PATH || undefined,
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+});
+const slow = { timeout: 60_000 };
+const NUMBER = { nani: 4, bhaiya: 5, dadi: 6 };
+
+// live: answers come from the server above. how: tap, type or speak. breaks: the server is gone after one answer.
+async function play({ person, lang, live, how = 'tap', bad, breaks, end }) {
+  const page = await browser.newPage({ viewport: { width: 360, height: 700 } }),
+    issues = [],
+    P = packs[lang][person];
+  page.on('pageerror', (e) => issues.push(e.message));
+  page.on(
+    'console',
+    (m) => m.type() === 'error' && !/ERR_FAILED/.test(breaks ? m.text() : '') && issues.push(m.text()),
+  );
+  await page.route('**/speech.json', (r) => r.fulfill({ json: { ready: Boolean(live) } }));
+  let answered = 0;
+  if (breaks) await page.route('**/api/talk?id=*', (r) => (answered++ ? r.abort() : r.continue()));
+  if (how === 'speak') await page.addInitScript(hum);
+  await page.goto(`${url}/?q=0`);
+  await page.waitForFunction(() => window.game?.state === 'menu', null, slow);
+  await page.click(`[data-l=${lang}]`);
+  await page.click(`#levels button:nth-child(${NUMBER[person]})`);
+  if (how === 'speak') {
+    await page.click('#speak');
+    await page.waitForSelector('#speak[aria-pressed=true]');
+  }
+  await page.click('#go');
+  await page.waitForFunction(() => window.game.state === 'walk', null, slow);
+  await page.evaluate(async (n) => {
+    const { STATIONS } = await import('./js/kitchen.js');
+    window.game.world.moveTo(STATIONS[n].x, STATIONS[n].z);
+  }, NUMBER[person] + 1);
+  for (let turn = 0; turn < 9; turn++) {
+    await page.waitForSelector('#excuses:not([hidden]), #card:not([hidden])', slow);
+    if (await page.isVisible('#card')) break;
+    await page.waitForFunction(
+      // everything has landed, apart from the match, which is still burning
+      () =>
+        [...document.querySelectorAll('#excuses, #bubble')]
+          .flatMap((el) => el.getAnimations({ subtree: true }))
+          .every(
+            (a) =>
+              a.playState === 'finished' ||
+              a.effect.getTiming().iterations === Infinity ||
+              a.effect.target.closest('#match'),
+          ),
+      null,
+      slow,
+    );
+    const cut = await page.evaluate(() =>
+      [...document.querySelectorAll('#buttons button, #bubble, #excuses, #ownWords, #slip')]
+        .filter((el) => el.getClientRects().length)
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          return (
+            el.scrollWidth > el.clientWidth + 2 || r.left < -1 || r.right > 361 || r.top < 0 || r.bottom > 702
+          );
+        })
+        .map((el) => el.id || el.textContent),
+    );
+    if (cut.length) issues.push(`turn ${turn + 1}, cut off: ${cut}`);
+    if (turn === 0) assert.equal(await page.textContent('#bubble p'), P.rounds[0].ask);
+    if (process.env.SHOT)
+      await page.screenshot({ path: `${process.env.SHOT}/${person}-${lang}-${turn}.png` });
+    if (how === 'type' && live && !(breaks && turn > 1)) {
+      if (await page.isVisible('#slip')) await page.fill('#ownInput', await page.textContent('#slip b'));
+      else await page.fill('#ownInput', 'my own words');
+      await page.press('#ownInput', 'Enter');
+    } else if (how === 'speak') {
+      words = 'anything at all';
+      await page.waitForSelector('#excuses.listening', slow);
+      await page.evaluate(() => window.talk());
+    } else
+      await page.evaluate(
+        ([excuses, code]) => {
+          const buttons = [...document.querySelectorAll('#buttons button')];
+          const wanted = code?.replace(/ /g, '');
+          buttons
+            .find((b) =>
+              wanted ? b.textContent.replace(/ /g, '') === wanted : excuses.includes(b.textContent),
+            )
+            .click();
+        },
+        [
+          P.rounds
+            .map((r) => [...r.excuses].sort((a, b) => (bad ? b.shak - a.shak : 0)))
+            .map((all) => (bad ? all[0] : all.find((e) => e.shak === -4)).say),
+          (await page.isVisible('#slip')) ? await page.textContent('#slip b') : null,
+        ],
+      );
+    await page.waitForSelector('#excuses[hidden]', { state: 'attached', ...slow });
+  }
+  await page.waitForSelector('#card:not([hidden])', slow);
+  assert.equal(await page.getAttribute('#card', 'class'), end, `${person} ${lang}`);
+  assert.equal(await page.textContent('#cardTitle'), P.end[end][0]);
+  assert.deepEqual(issues, [], `${person} ${lang}`);
+  await page.close();
+  console.log(`ok   ${person}, ${lang}, ${live ? how : 'script'}${breaks ? ', server lost' : ''}, ${end}`);
+}
+// A microphone that hums when the test says so.
+function hum() {
+  let ctx, out;
+  navigator.mediaDevices.getUserMedia = async () => {
+    ctx = new AudioContext();
+    out = ctx.createMediaStreamDestination();
+    return out.stream;
+  };
+  window.talk = () => {
+    const s = ctx.createBufferSource();
+    s.buffer = ctx.createBuffer(1, ctx.sampleRate * 1.2, ctx.sampleRate);
+    s.buffer.getChannelData(0).forEach((_, i, d) => (d[i] = Math.sin(i / 20) * 0.2));
+    s.connect(out);
+    s.start();
+  };
+}
+try {
+  const list = process.argv.includes('--all')
+    ? languages().flatMap((lang) =>
+        ['nani', 'bhaiya', 'dadi'].map((person) => ({ person, lang, end: 'win' })),
+      )
+    : [
+        { person: 'nani', lang: 'kn', live: true, how: 'type', end: 'win' },
+        { person: 'dadi', lang: 'ml', live: true, how: 'speak', end: 'win' },
+        { person: 'bhaiya', lang: 'hi', live: true, how: 'type', end: 'win' },
+        { person: 'bhaiya', lang: 'ta', live: true, breaks: true, end: 'win' },
+        { person: 'nani', lang: 'en', bad: true, end: 'lose' },
+        { person: 'dadi', lang: 'od', end: 'win' },
+      ];
+  const player = async () => {
+    for (let game; (game = list.shift());) await play(game);
+  };
+  await Promise.all([player(), player(), player()]);
+} finally {
+  await browser.close();
+  server.close();
+}
+process.exit(); // talks are swept on a timer

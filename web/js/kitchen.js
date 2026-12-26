@@ -31,18 +31,22 @@ import { createParticles, createMoonbeam } from './fx.js';
 import { createKid } from './kid.js';
 import { createMummy } from './mummy.js';
 import { createCat } from './cat.js';
+import { ROOMS } from './rooms.js';
 
-// dabba, matka, stove, window, fridge
+// dabba, matka, stove, window, fridge, then the phone, the watchman and Dadi's bed in their own rooms
 export const STATIONS = [
   V(-1.55, 0, -1.6),
   V(-1.75, 0, -0.5),
   V(0.05, 0, -1.6),
   V(0.95, 0, -1.6),
   V(1.55, 0, -1.7),
+  V(-1.2, 0, -1.65),
+  V(0.5, 0, -1.05),
+  V(-0.75, 0, -1.3),
 ];
 const START = V(1.75, 0, 1.95),
   WIN = { x0: 0.25, x1: 1.65, y0: 1.35, y1: 2.45, z: -3 };
-const BLOCKS = [
+const KITCHEN_BLOCKS = [
   [-2.45, -0.62, 0.42],
   [1.35, 0.35, 0.42],
   [2.35, -1.42, 0.5],
@@ -129,27 +133,39 @@ export async function createScene(canvas) {
       }),
     ),
   );
+  // Everything is built into one of these, so another room can take the kitchen's place.
+  const group = () => {
+      const g = new THREE.Group();
+      scene.add(g);
+      return g;
+    },
+    shell = group(), // the floor and the wall with Mummy's door: always there
+    indoors = group(), // the wall with the window
+    kitchen = group();
+  let part = shell;
   const put = (n, x, y, z, ry = 0, s = 1) => {
     const g = lib[n].clone();
     g.position.set(x, y, z);
     g.rotation.y = ry;
     g.scale.setScalar(s);
-    scene.add(g);
+    part.add(g);
     return g;
   };
   const box = (w, h, d, r = 0.012) => new RoundedBoxGeometry(w, h, d, 2, r),
     cyl = (a, b, h, s = 28) => new THREE.CylinderGeometry(a, b, h, s);
-  const mesh = (geo, mat, x, y, z, cast) => add(scene, geo, mat, x, y, z, cast);
+  const mesh = (geo, mat, x, y, z, cast) => add(part, geo, mat, x, y, z, cast);
 
   // ---------- room ----------
-  mesh(
-    new THREE.PlaneGeometry(6, 6),
-    std('#c9d2cc', { map: floorTile(), roughness: 0.58 }),
-    0,
-    0,
-    0,
-    false,
-  ).rotation.x = -Math.PI / 2;
+  const tiles = floorTile(),
+    ground = mesh(
+      new THREE.PlaneGeometry(6, 6),
+      std('#c9d2cc', { map: tiles, roughness: 0.58 }),
+      0,
+      0,
+      0,
+      false,
+    );
+  ground.rotation.x = -Math.PI / 2;
   mesh(new THREE.BoxGeometry(6.3, 0.34, 6.3), std('#fff', { map: brick() }), -0.15, -0.18, -0.15, false);
   const wallMat = std('#fff', { map: plaster('#d3d3a4'), roughness: 0.9 }),
     dado = std('#fff', { map: plaster('#3a9188'), roughness: 0.42 }),
@@ -157,14 +173,15 @@ export async function createScene(canvas) {
     wood = std('#7d3f24', { roughness: 0.55 }),
     stripe = std('#b8442c');
   const wall = (w, h, d, x, y, z, m = wallMat) => mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z);
+  part = indoors;
   wall(3.25, 3, 0.15, -1.375, 1.5, -3.07);
   wall(1.35, 3, 0.15, 2.325, 1.5, -3.07);
   wall(1.4, 1.35, 0.15, 0.95, 0.675, -3.07);
   wall(1.4, 0.55, 0.15, 0.95, 2.725, -3.07); // round the window
+  part = shell;
   wall(0.15, 3, 3.75, -3.07, 1.5, -1.275);
   wall(0.15, 3, 1.1, -3.07, 1.5, 2.45);
   wall(0.15, 0.85, 1.3, -3.07, 2.575, 1.25); // round the door
-  wall(6.2, 0.07, 0.2, -0.07, 3.03, -3.07, cap);
   wall(0.2, 0.07, 6.1, -3.07, 3.03, 0, cap);
   for (const [d, z] of [
     [3.6, -1.2],
@@ -177,6 +194,8 @@ export async function createScene(canvas) {
   mesh(box(0.28, 0.13, 1.6), wood, -3.03, 2.27, 1.25);
 
   // window, curtains, a pot on the sill
+  part = indoors;
+  wall(6.2, 0.07, 0.2, -0.07, 3.03, -3.07, cap);
   for (const x of [0.2, 1.7]) mesh(box(0.09, 1.24, 0.22), wood, x, 1.9, -3.02);
   for (const y of [1.31, 2.49]) mesh(box(1.62, 0.09, 0.24), wood, 0.95, y, -3.01);
   mesh(box(1.74, 0.05, 0.3), wood, 0.95, 1.27, -2.94);
@@ -211,6 +230,7 @@ export async function createScene(canvas) {
   });
 
   // ---------- counter, shelves and everything on them ----------
+  part = kitchen;
   put('counter', -0.66, 0, -2.66);
   mesh(
     new THREE.PlaneGeometry(4.66, 0.5),
@@ -242,11 +262,11 @@ export async function createScene(canvas) {
   for (const k of ['tin', 'lid']) {
     falling[k] = new THREE.Group();
     falling[k].add(lib.dabba.getObjectByName(k).clone());
-    scene.add(falling[k]);
+    kitchen.add(falling[k]);
   }
   const packs = Array.from({ length: 4 }, (_, i) => {
     const m = add(
-      scene,
+      kitchen,
       box(0.13, 0.035, 0.13, 0.014),
       std(i % 2 ? '#f4b52c' : '#e8622a', { roughness: 0.4 }),
     );
@@ -268,7 +288,7 @@ export async function createScene(canvas) {
   put('matka', -2.55, 0, -0.62);
   const glass = new THREE.Group();
   glass.add(lib.glass.clone());
-  scene.add(glass);
+  kitchen.add(glass);
   mesh(box(0.98, 0.03, 0.76), std('#f6e8c8'), 2.28, 1.87, -2.6);
   mesh(new THREE.PlaneGeometry(0.98, 0.15), trim, 2.28, 1.81, -2.215, false);
   const flames = [],
@@ -296,6 +316,7 @@ export async function createScene(canvas) {
   }
   for (const y of [0.035, 0.44])
     mesh(new THREE.TorusGeometry(0.31, 0.028, 10, 36), cane, 1.35, y, 0.35).rotation.x = Math.PI / 2;
+  part = shell;
   mesh(
     box(0.62, 0.02, 1.05, 0.008),
     std('#fff', { map: stripes(), roughness: 1 }),
@@ -341,6 +362,7 @@ export async function createScene(canvas) {
   add(charm, new THREE.SphereGeometry(0.042, 14, 12), std('#ffd84a'), 0, -0.28, 0);
 
   // calendar, clock, switchboard, tube light
+  part = indoors;
   const cal = mesh(
     new THREE.PlaneGeometry(0.5, 0.7, 1, 8),
     std('#fff', { map: calendar(), side: 2 }),
@@ -371,7 +393,7 @@ export async function createScene(canvas) {
   const hand = (len, w, c) => {
       const g = new THREE.Group();
       g.position.set(-2.925, 2.38, -0.38);
-      scene.add(g);
+      indoors.add(g);
       add(g, new THREE.BoxGeometry(0.008, len, w), flat(c), 0, len / 2, 0, false);
       return g;
     },
@@ -385,6 +407,7 @@ export async function createScene(canvas) {
   mesh(cyl(0.022, 0.022, 1.2, 12), tubeMat, -1.75, 2.735, -2.92, false).rotation.z = Math.PI / 2;
 
   // Mummy's door and the room behind it
+  part = shell;
   const door = new THREE.Group(),
     leaf = lib.door.clone();
   door.position.set(-3.02, 0.055, 0.62);
@@ -395,9 +418,10 @@ export async function createScene(canvas) {
   const glowMat = flat('#ffb052');
   mesh(new THREE.PlaneGeometry(1.6, 2.2), glowMat, -3.95, 1.1, 1.2, false).rotation.y = Math.PI / 2;
 
-  const mummy = createMummy(scene),
+  const CAT = V(2.2, 1.885, -2.55),
+    mummy = createMummy(scene),
     kid = createKid(scene),
-    cat = createCat(scene, V(2.2, 1.885, -2.55)),
+    cat = createCat(scene, CAT),
     fx = createParticles(scene);
   kid.bowl.add(lib.bowl.clone());
   kid.bowl.scale.setScalar(1.25);
@@ -442,6 +466,7 @@ export async function createScene(canvas) {
   Object.assign(moonlight.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 3, far: 18 });
   scene.add(moonlight, moonlight.target);
   const ghost = flat('#000', { colorWrite: false, depthWrite: false, side: 2 }); // unseen roof and side, so the moon only enters by the window
+  part = indoors;
   mesh(new THREE.PlaneGeometry(10, 8), ghost, 0, 3.08, 0.4).rotation.x = Math.PI / 2;
   mesh(new THREE.PlaneGeometry(8, 3.4), ghost, 2.99, 1.5, 0.4).rotation.y = Math.PI / 2;
   const warm = new THREE.SpotLight('#ffa040', 120, 15, 0.75, 0.3, 1.7);
@@ -461,7 +486,7 @@ export async function createScene(canvas) {
     tube = lamp('#f3fbff', 0, 14, -1, 2.55, -1.5),
     gas = lamp('#6bb8ff', 0, 2.6, -0.2, 1.2, -2.15),
     key = lamp('#ffe9d0', 1.1, 2.4, 0, 1, 0);
-  const beam = createMoonbeam(scene, WIN, beamDir);
+  const beam = createMoonbeam(indoors, WIN, beamDir);
 
   // ---------- picture quality: 2 full, 1 phone, 0 plain; steps down by itself if frames are slow ----------
   const asked = new URLSearchParams(location.search).get('q');
@@ -593,10 +618,16 @@ export async function createScene(canvas) {
     pos = kid.root.position,
     open = new Spring(0, 60, 9),
     hooks = {};
-  let physics = null,
+  let here = null, // the room, when it is not the kitchen
+    physics = null,
     drop = null;
   function reset() {
     pos.copy(START);
+    if (here) {
+      Object.assign(here.who.S, { talk: 0, sleepy: 0, cross: 0 });
+      here.ring?.(false);
+      here.open?.(false);
+    }
     kid.S.yaw = kid.S.faceTo = 0.62;
     kid.S.mood = 'calm';
     kid.bowl.visible = false;
@@ -644,7 +675,10 @@ export async function createScene(canvas) {
     if ((clear += dt) > 0.4) side = 0;
     // straight there, sliding round the furniture
     if (!S.target) {
-      if (S.face) kid.S.faceTo = -0.15;
+      // to Mummy's door, or to whoever is in this room
+      if (S.face)
+        kid.S.faceTo =
+          here && !S.caught ? Math.atan2(here.head.x - pos.x, here.head.z - pos.z) * 0.55 : -0.15;
       return false;
     }
     const dx = S.target.x - pos.x,
@@ -657,7 +691,7 @@ export async function createScene(canvas) {
     const st = Math.min(d, 1.85 * dt);
     pos.x += (dx / d) * st;
     pos.z += (dz / d) * st;
-    for (const [bx, bz, r] of BLOCKS) {
+    for (const [bx, bz, r] of here?.blocks ?? KITCHEN_BLOCKS) {
       const ox = pos.x - bx,
         oz = pos.z - bz,
         o = Math.hypot(ox, oz) || 0.01,
@@ -686,7 +720,7 @@ export async function createScene(canvas) {
     const moving = walk(dt);
     if (moving && kid.S.mood === 'calm') kid.S.mood = 'sneak';
     else if (!moving && kid.S.mood === 'sneak') kid.S.mood = 'calm';
-    kid.S.look.copy(S.face ? doorEye : (S.target ?? camera.position));
+    kid.S.look.copy(S.face ? (here && !S.caught ? here.head : doorEye) : (S.target ?? camera.position));
     kid.step(dt, t, moving, () => {
       fx.puff(tmp.set(pos.x, 0, pos.z), 4);
       hooks.hop?.();
@@ -744,7 +778,9 @@ export async function createScene(canvas) {
     // stove
     const lit = flames[0].visible;
     if (lit) flames.forEach((f, i) => (f.scale.y = 1 + Math.sin(t * 24 + i * 2) * 0.3));
-    gas.intensity = lit ? 3 + Math.sin(t * 20) * 0.3 : 0;
+    gas.intensity = here ? here.lamp.power : lit ? 3 + Math.sin(t * 20) * 0.3 : 0;
+    here?.who.step(dt, t);
+    here?.step(dt, t);
     S.whistle = Math.max(0, S.whistle - dt);
     weight.position.y = weightY + (S.whistle ? Math.abs(Math.sin(t * 38)) * 0.03 : 0);
     cooker.rotation.z = S.whistle ? Math.sin(t * 50) * 0.012 : 0;
@@ -802,13 +838,43 @@ export async function createScene(canvas) {
     composer ? composer.render(dt) : renderer.render(scene, camera);
   }
 
-  scene.traverse((m) => {
-    const a = m.material;
-    if (a?.envMapIntensity > 1) a.envMap = scene.environment;
-  }); // steel, tiles and enamel get their own, stronger reflections
+  // steel, tiles and enamel get their own, stronger reflections
+  const shine = (thing) =>
+    thing.traverse((m) => {
+      const a = m.material;
+      if (a?.envMapIntensity > 1) a.envMap = scene.environment;
+    });
+  shine(scene);
+
+  // ---------- the other rooms, built the first time somebody goes there ----------
+  const rooms = {},
+    paints = { wall: wallMat.map, dado: dado.map };
+  function room(name) {
+    if (here) here.g.visible = false;
+    here = null;
+    if (name !== 'kitchen') {
+      here = rooms[name];
+      if (!here) {
+        here = rooms[name] = ROOMS[name]();
+        shine(here.g);
+        scene.add(here.g);
+      }
+      here.g.visible = true;
+      gas.position.copy(here.lamp.at);
+    } else gas.position.set(-0.2, 1.2, -2.15);
+    gas.color.set(here?.lamp.color ?? '#6bb8ff');
+    gas.distance = here?.lamp.reach ?? 2.6;
+    kitchen.visible = !here;
+    indoors.visible = !here?.outside;
+    moonlight.intensity = here?.outside ? 2.2 : 6; // in the open it falls on everything
+    ground.material.map = here?.floor ?? tiles;
+    wallMat.map = here?.wall ?? paints.wall;
+    dado.map = here?.dado ?? paints.dado;
+    cat.g.position.copy(here?.cat ?? CAT);
+  }
   quality(tier);
   const ray = new THREE.Raycaster(),
-    ground = new THREE.Plane(V(0, 1, 0), 0);
+    level = new THREE.Plane(V(0, 1, 0), 0);
   return {
     S,
     kid,
@@ -819,6 +885,11 @@ export async function createScene(canvas) {
     shake,
     fx,
     hooks,
+    room,
+    // The person in this room, if there is one: { who, head, focus, ring(), open() }.
+    get here() {
+      return here;
+    },
     get tier() {
       return tier;
     },
@@ -840,7 +911,7 @@ export async function createScene(canvas) {
     },
     floorPoint(x, y) {
       ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera);
-      return ray.ray.intersectPlane(ground, V(0, 0, 0));
+      return ray.ray.intersectPlane(level, V(0, 0, 0));
     },
     moveTo(x, z, tapped) {
       S.target = V(clamp(x, -2.55, 2.6), 0, clamp(z, -1.7, 2.6));

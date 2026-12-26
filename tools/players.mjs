@@ -10,7 +10,7 @@ const TURN_SECONDS = 360; // of sound. Sending clips instead of a live connectio
 // What else is counted: how many a day for all players together, and for one player.
 const COUNTED = {
   note: { all: 'NOTES_A_DAY', each: 20 }, // notes on the fridge that Sarvam reads
-  talk: { all: 'TALKS_A_DAY', each: 3 }, // conversations started
+  talk: { all: 'TALKS_A_DAY', each: 9 }, // conversations started: three of each
   reply: { all: 'REPLIES_A_DAY', each: 60 }, // answers that Mummy makes up
 };
 const limit = (name) => Number(process.env[name] || Infinity);

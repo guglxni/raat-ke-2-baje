@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mummyLines } from './voice.mjs';
+import { allLines } from './voice.mjs';
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
 const problems = [];
@@ -21,7 +21,10 @@ const shape = (value, path = '') => {
   return [`${path}:${typeof value}`];
 };
 const rules = (pack) =>
-  [...pack.rounds.map((r) => r.excuses), pack.chit.notes]
+  [
+    ...[pack, pack.nani, pack.bhaiya, pack.dadi].flatMap((p) => p.rounds.map((r) => r.excuses)),
+    pack.chit.notes,
+  ]
     .map((list) => list.map((e) => `${e.story}:${e.shak}`).join(' '))
     .join(' / ');
 const main = read('web/js/main.js');
@@ -67,7 +70,7 @@ for (const [f, lines] of Object.entries(voices)) {
     fail(`web/voice/index.json lists "${f}", which is not a language`);
     continue;
   }
-  const said = new Set(mummyLines(JSON.parse(read(`web/lang/${f}.json`))).map((l) => l.text));
+  const said = new Set(allLines(JSON.parse(read(`web/lang/${f}.json`))).map((l) => l.text));
   for (const [text, file] of Object.entries(lines)) {
     recorded++;
     if (!existsSync(join('web/voice', file))) fail(`web/voice/${file} is missing`);
@@ -82,7 +85,7 @@ for (const [f, clues] of Object.entries(JSON.parse(read('web/clues.json'))))
       console.log(`Old clue, run npm run clues: ${her} for ${f}`);
 
 // 4. Our own scripts parse.
-for (const dir of ['web/js', 'tools', 'tests'])
+for (const dir of ['web/js', 'tools', 'tools/characters', 'tests'])
   for (const f of readdirSync(dir).filter((f) => /\.m?js$/.test(f)))
     try {
       execFileSync(process.execPath, ['--check', join(dir, f)], {

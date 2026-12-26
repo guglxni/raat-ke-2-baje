@@ -1,5 +1,5 @@
-// A tiny server for web/, so the game runs with nothing but Node. With a Sarvam key it also listens to the player
-// and reads the note on the fridge.
+// A tiny server for web/, so the game runs with nothing but Node. With a Sarvam key it also listens to the player,
+// reads the note on the fridge and talks back.
 import { createServer } from 'node:http';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -9,6 +9,7 @@ import { createListener } from './listen.mjs';
 import { createPlayers } from './players.mjs';
 import { createSignIn } from './signin.mjs';
 import { handleNote } from './note.mjs';
+import { createTalks } from './talk.mjs';
 
 const ROOT = fileURLToPath(new URL('../web', import.meta.url));
 const TYPES = {
@@ -28,6 +29,7 @@ export function serve(
   listener = createListener(),
   signIn = null,
   note = undefined,
+  talks = createTalks({ players: listener.players }),
 ) {
   const server = createServer(async (req, res) => {
     try {
@@ -39,6 +41,7 @@ export function serve(
         if (!player) return res.writeHead(401).end();
         return await handleNote(req, res, { ...note, allow: () => listener.players.count('note', player) });
       }
+      if (path === '/api/talk' || path === '/api/talk/voice') return await talks.handle(req, res, url);
       if (path === '/listen') return await listener.clip(req, res);
       if (path === '/speech.json')
         return res

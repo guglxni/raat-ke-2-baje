@@ -7,6 +7,7 @@ import { languages, readPack } from '../tools/voice.mjs';
 
 // Stands in for speech to text: two seconds after the player's turn starts, it hears the right excuse.
 const LISTEN = `
+export const hearOne = () => {};
   export const canListen = async () => ({ ready: true });
   export function listen(lang, onText) {
     window.talk();

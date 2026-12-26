@@ -67,11 +67,7 @@
   },
   "levels": {
     "next": "Next level",
-    "names": [
-      "Mummy",
-      "Neighbours",
-      "The note"
-    ]
+    "names": ["Mummy", "Neighbours", "The note", "Nani's call", "The gate", "Dadi's story"]
   },
   "building": {
     "intro": "The cooker whistle woke the neighbours. Work out each one's language and hush her before Mummy hears.",
@@ -131,6 +127,172 @@
       "lose": [
         "Caught in writing!",
         "Cats cannot write, and Mummy knows it."
+      ]
+    }
+  },
+  "talk": {
+    "answer": "Say anything you like!",
+    "listen": "Talk now. Anything goes!",
+    "wait": "Thinking…",
+    "type": "Or type your own answer",
+    "send": "Say it",
+    "unheard": "Didn't catch that. Try again!",
+    "code": "Delivery code"
+  },
+  "nani": {
+    "intro": "The landline is ringing at 2 AM. It's Nani, and she has questions. Answer in your own words, not too loud, before Mummy wakes.",
+    "goal": "Pick up the phone",
+    "rounds": [
+      {
+        "ask": "Hello? Who is this? Why are you awake at 2 in the night?",
+        "excuses": [
+          { "story": "study", "shak": -4, "say": "I have an exam, Nani. I was studying." },
+          { "story": "water", "shak": -4, "say": "I only got up for water, Nani." },
+          { "story": "quiet", "shak": 30, "say": "Wrong number!" }
+        ]
+      },
+      {
+        "ask": "Did you eat properly tonight? What did you eat?",
+        "excuses": [
+          { "story": "study", "shak": -4, "say": "Yes Nani, dal and rice. Two helpings." },
+          { "story": "truth", "shak": -20, "say": "I'm hungry, Nani. I'm making noodles." },
+          { "story": "cat", "shak": 30, "say": "The cat ate my dinner." }
+        ]
+      },
+      {
+        "ask": "Give the phone to your mummy. I want to talk to her.",
+        "excuses": [
+          { "story": "study", "shak": -4, "say": "She is tired, Nani. She fell asleep early." },
+          { "story": "water", "shak": -4, "say": "She will call you in the morning, promise." },
+          { "story": "quiet", "shak": 70, "say": "Okay, I'll go and wake her." }
+        ]
+      }
+    ],
+    "yes": "Hmm. All right, all right.",
+    "no": "What? That is not an answer, child!",
+    "louder": "Speak up, child! This phone is older than you.",
+    "bye": {
+      "win": "Good. God bless you. Now go to sleep, and wear socks!",
+      "truth": "Noodles at 2? Add a little ghee. I won't tell your mummy.",
+      "lose": "Enough! I am ringing your mummy's mobile right now."
+    },
+    "end": {
+      "win": [
+        "Nani hung up!",
+        "She is happy, Mummy is asleep, and the water is boiling."
+      ],
+      "truth": [
+        "Nani's secret",
+        "You told her the truth. Now the noodles have ghee in them."
+      ],
+      "lose": [
+        "Nani called Mummy!",
+        "Nobody escapes two generations at once."
+      ]
+    }
+  },
+  "bhaiya": {
+    "intro": "The noodles ran out, so you ordered more. The watchman won't open the gate. Talk him round, then read him the delivery code.",
+    "goal": "Go to the watchman",
+    "rounds": [
+      {
+        "ask": "Halt! Who is there? Which flat are you from?",
+        "excuses": [
+          { "story": "study", "shak": -4, "say": "It's me, bhaiya, from flat 302." },
+          { "story": "water", "shak": -4, "say": "I live here, bhaiya. You know my mummy." },
+          { "story": "quiet", "shak": 30, "say": "I am a ghost." }
+        ]
+      },
+      {
+        "ask": "Food at 2 in the night? Who orders food at this hour?",
+        "excuses": [
+          { "story": "study", "shak": -4, "say": "I'm studying all night, bhaiya. I need food." },
+          { "story": "truth", "shak": -20, "say": "Mummy doesn't know, bhaiya. I'm just hungry." },
+          { "story": "cat", "shak": 30, "say": "The cat ordered it." }
+        ]
+      },
+      {
+        "ask": "And if I open the gate, what do I get?",
+        "excuses": [
+          { "story": "water", "shak": -4, "say": "Hot tea for you, bhaiya, every evening." },
+          { "story": "study", "shak": -4, "say": "Half the noodles are yours." },
+          { "story": "quiet", "shak": 60, "say": "Nothing. Ring the bell and ask Mummy." }
+        ]
+      }
+    ],
+    "code": "All right. But rules are rules. Read me the delivery code.",
+    "yes": "Hmm. I am writing it in my register.",
+    "no": "That is not an answer. Look me in the eye and say it again.",
+    "louder": "Why are you whispering? Is this a spy film?",
+    "bye": {
+      "win": "Code correct! The gate is open. Go, hero, go!",
+      "truth": "I did the same at your age. Go. I saw nothing.",
+      "lose": "That's it. I am ringing your mummy on the intercom."
+    },
+    "end": {
+      "win": [
+        "Delivery done!",
+        "The noodles are in, and the register says nothing happened."
+      ],
+      "truth": [
+        "Bhaiya understands",
+        "You told him the truth, and he saw nothing at all."
+      ],
+      "lose": [
+        "The intercom rang!",
+        "Mummy picked up on the first ring."
+      ]
+    }
+  },
+  "dadi": {
+    "intro": "Dadi is wide awake, and her room is on the way to the kitchen. Tell her a story in your own words until she falls asleep.",
+    "goal": "Sit beside Dadi",
+    "rounds": [
+      {
+        "ask": "I can't sleep. Tell me a story! Who is it about?",
+        "excuses": [
+          { "story": "cat", "shak": -4, "say": "It's about a cat who wanted to be a minister." },
+          { "story": "study", "shak": -4, "say": "It's about a very lazy king." },
+          { "story": "quiet", "shak": 30, "say": "I don't know any stories." }
+        ]
+      },
+      {
+        "ask": "And then? Quick, what happened next?",
+        "excuses": [
+          { "story": "water", "shak": -4, "say": "Then he fell into a well full of buttermilk." },
+          { "story": "truth", "shak": -20, "say": "Dadi, I'm hungry. I want to make noodles." },
+          { "story": "quiet", "shak": 30, "say": "Then nothing happened." }
+        ]
+      },
+      {
+        "ask": "Oh, I am yawning. So how does it end?",
+        "excuses": [
+          { "story": "study", "shak": -4, "say": "Everybody ate, laughed and went to sleep." },
+          { "story": "cat", "shak": -4, "say": "The crow got married, and it rained sweets." },
+          { "story": "quiet", "shak": 60, "say": "Wait, I'll ask Mummy how it ends." }
+        ]
+      }
+    ],
+    "yes": "Wah! I like this one.",
+    "no": "What kind of story is that? Tell it properly!",
+    "louder": "Speak up a little, my ears are asleep already.",
+    "bye": {
+      "win": "What a lovely story. Good ni… khrrr…",
+      "truth": "Noodles? Forget the story. Wait, I am bringing my spoon.",
+      "lose": "This is no story! I am calling your mummy to tell me one."
+    },
+    "end": {
+      "win": [
+        "Dadi is snoring!",
+        "She fell asleep, and the way to the kitchen is clear."
+      ],
+      "truth": [
+        "Two spoons",
+        "You told her the truth. Dadi eats faster than you."
+      ],
+      "lose": [
+        "Dadi called Mummy!",
+        "Now Mummy is telling the story, and it is about you."
       ]
     }
   }

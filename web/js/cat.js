@@ -58,6 +58,7 @@ export function createCat(scene, at) {
   );
   const S = { wake: 0, awake: 0 };
   return {
+    g,
     S,
     head,
     blame() {

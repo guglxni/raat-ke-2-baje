@@ -1,7 +1,8 @@
 import { createScene } from './kitchen.js';
 import { startAudio, setMuted, setTension, quieten, sfx } from './audio.js';
-import { loadVoice, loadLines, speak, hushVoice } from './voice.js';
+import { loadVoice, loadLines, speak, play, hushVoice } from './voice.js';
 import { createLevels } from './levels.js';
+import { createTalks } from './talk.js';
 import { openMic, closeMic, onAudio } from './mic.js';
 import { createAccount } from './account.js';
 import { listen } from './listen.js';
@@ -36,8 +37,24 @@ const ICON = {
   mic: '<path d="M12 2a3.500 3.500 0 0 1 3.500 3.500v6a3.500 3.500 0 0 1-7 0v-6A3.500 3.500 0 0 1 12 2z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   off: '<path d="M3 9v6h4l5 4V5L7 9z"/><path d="M15 9l6 6M21 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
 };
+ICON.phone =
+  '<path d="M3 8c5-5 13-5 18 0v4h-5V9.500q-4-1.500-8 0V12H3zM7 13h10l2 7H5zM12 14.500a2 2 0 1 0 .01 0z" fill-rule="evenodd"/>';
+ICON.gate =
+  '<path d="M3 21V7l2-3 2 3v2h2V7l1-2 1 2v2h2V7l1-2 1 2v2h2V7l2-3 2 3v14h-2v-3H5v3zM7 11v5h2v-5zm4 0v5h2v-5zm4 0v5h2v-5z" fill-rule="evenodd"/>';
+ICON.bed =
+  '<path d="M2 5h2v8h16v-1a4 4 0 0 0-4-4h-6v4h11v8h-2v-3H4v3H2zM7 8a2 2 0 1 0 .01 0z" fill-rule="evenodd"/>';
 const icon = (n) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICON[n]}</svg>`,
   STEPS = ['dabba', 'matka', 'fire'];
+
+// In the order of levels.names in the language packs. `pack` is where the words are, and `room` where it happens.
+const LEVELS = [
+  { icon: 'dabba', room: 'kitchen', play: () => nextGoal() },
+  { icon: 'window', room: 'kitchen', pack: 'building', play: () => levels.building() },
+  { icon: 'chit', room: 'kitchen', pack: 'chit', play: () => levels.chit() },
+  { icon: 'phone', room: 'hall', pack: 'nani', play: () => talks.nani() },
+  { icon: 'gate', room: 'gate', pack: 'bhaiya', play: () => talks.bhaiya() },
+  { icon: 'bed', room: 'bedroom', pack: 'dadi', play: () => talks.dadi() },
+];
 
 const [world, packs] = await Promise.all([
   createScene($('scene')),
@@ -87,21 +104,22 @@ function setLanguage(l) {
   account.draw();
   if (state === 'menu') menu();
 }
-const introOf = () => [L.ui.intro, L.building.intro, L.chit.intro][level],
-  menu = () => card('', L.ui.title, introOf(), L.ui.start);
+const introOf = () => (LEVELS[level].pack ? L[LEVELS[level].pack] : L.ui).intro,
+  startOf = () => (LEVELS[level].room === 'kitchen' ? L.ui.start : L[LEVELS[level].pack].goal),
+  menu = () => card('', L.ui.title, introOf(), startOf());
 function drawLevels() {
   $('again').textContent = L.ui.again;
   $('again').hidden = state !== 'end' || level === played; // otherwise the big button says it
   $('levels').replaceChildren(
     ...L.levels.names.map((name, i) => {
       const b = document.createElement('button');
-      b.innerHTML = icon(['dabba', 'window', 'chit'][i]);
+      b.innerHTML = icon(LEVELS[i].icon);
       b.append(name);
       b.setAttribute('aria-pressed', i === level);
       b.onclick = () => {
         level = i;
         if (state === 'menu') return menu();
-        $('go').textContent = i === played ? L.ui.again : L.ui.start;
+        $('go').textContent = i === played ? L.ui.again : startOf();
         drawLevels();
       };
       return b;
@@ -189,8 +207,8 @@ function say(who, text, mood = '', sub = '') {
   sfx.pop();
 }
 let quietAt = 0; // when her voice will have stopped
-function sayAloud(lines, near) {
-  const voice = speak(lines, near);
+function sayAloud(lines, near, phone) {
+  const voice = speak(lines, near, phone);
   quietAt = performance.now() + voice;
   return voice;
 }
@@ -211,7 +229,13 @@ function place() {
   if (!anchor) return;
   const b = $('bubble'),
     [x, y] = world.screen(
-      anchor === 'me' ? world.headPoint() : anchor === 'out' ? world.windowPoint : world.doorPoint,
+      anchor === 'me'
+        ? world.headPoint()
+        : anchor === 'out'
+          ? world.windowPoint
+          : anchor === 'her'
+            ? world.here.head
+            : world.doorPoint,
     ),
     w = b.offsetWidth,
     h = b.offsetHeight,
@@ -571,9 +595,10 @@ function tidy() {
   said = [];
   $('picture').removeAttribute('src');
   remarked.clear();
+  world.room(LEVELS[level].room);
   world.reset();
   setShak(12);
-  setClock(level * 20);
+  setClock(level * 9);
   hush();
 }
 async function begin() {
@@ -594,15 +619,21 @@ async function begin() {
   tidy();
   $('card').hidden = true;
   $('hud').hidden = false;
-  Object.assign(world.view, { right: 0, top: wide() ? 0.1 : 0.16, bottom: wide() ? 0.12 : 0.24 });
+  // A talk has longer sentences above and more to choose from below.
+  const tall = LEVELS[level].room !== 'kitchen';
+  Object.assign(world.view, {
+    right: 0,
+    top: wide() ? 0.1 : tall ? 0.26 : 0.16,
+    bottom: wide() ? 0.12 : tall ? 0.38 : 0.24,
+  });
   world.resize();
-  [nextGoal, levels.building, levels.chit][level]();
+  LEVELS[level].play();
   if (from === 'menu') $('goal').lastElementChild.textContent += ` · ${L.ui.move}`;
   iris(false);
 }
 
 // The later levels live in levels.js. They use the same bubbles, timer, meter and endings.
-const levels = createLevels({
+const tools = {
   world,
   packs,
   sfx,
@@ -615,6 +646,13 @@ const levels = createLevels({
   heard,
   mummySays,
   loadLines,
+  play(sound, near, phone) {
+    const ms = play([sound], near, phone);
+    quietAt = performance.now() + ms;
+    return ms;
+  },
+  icon,
+  quieten,
   askExcuse,
   setShak,
   setClock,
@@ -642,13 +680,24 @@ const levels = createLevels({
   get muted() {
     return muted;
   },
+  get canSpeak() {
+    return canSpeak;
+  },
+  get speaking() {
+    return speaking;
+  },
+  get quietAt() {
+    return quietAt;
+  },
   talking() {
     state = 'talk';
     world.mark(null);
     $('goal').hidden = true;
     world.S.target = null;
   },
-});
+};
+const levels = createLevels(tools);
+const talks = createTalks(tools);
 
 // ---------- input ----------
 $('again').onclick = home;
