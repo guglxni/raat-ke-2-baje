@@ -5,6 +5,7 @@ import { createLevels } from './levels.js';
 import { openMic, closeMic, onAudio } from './mic.js';
 import { createAccount } from './account.js';
 import { listen } from './listen.js';
+import { askMummy } from './answer.js';
 import { match } from './match.js';
 import { listenForTone, TONE_SHAK } from './tone.js';
 
@@ -13,6 +14,7 @@ const LIMIT = 75; // suspicion at which Mummy switches the light on
 const ANSWER_MS = 8000;
 const SPEAK_MS = 10000; // saying it takes longer than tapping it
 const MIC_MS = 8000; // to open the microphone, with time to answer the browser's question
+const OWN = { shak: 18 }; // an excuse of your own, when nobody could judge it
 const GRACE_MS = 3500; // for a player who is still talking when the match burns out
 const $ = (id) => document.getElementById(id),
   wide = () => innerWidth >= 900;
@@ -31,6 +33,7 @@ const ICON = {
     '<path d="M3 3h18v18H3zM5.500 5.500v5.500H11V5.500zm7.500 0v5.500h5.500V5.500zM5.500 13v5.500H11V13zm7.500 0v5.500h5.500V13z" fill-rule="evenodd"/>',
   talk: '<path d="M3 4h18v12h-9l-5 5v-5H3z"/>',
   chit: '<path d="M5 2h10l4 4v16H5zM8 9h8v2H8zm0 4h8v2H8zm0 4h5v2H8z" fill-rule="evenodd"/>',
+  own: '<path d="M3 4h18v12h-9l-5 5v-5H3zM7 8v2h10V8zm0 3.500v2h6v-2z" fill-rule="evenodd"/>',
   quiet: '<path d="M4 11h3v2H4zm6.500 0h3v2h-3zM17 11h3v2h-3z"/>',
   on: '<path d="M3 9v6h4l5 4V5L7 9z"/><path d="M15 8q3 4 0 8M18 5q5 7 0 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   mic: '<path d="M12 2a3.500 3.500 0 0 1 3.500 3.500v6a3.500 3.500 0 0 1-7 0v-6A3.500 3.500 0 0 1 12 2z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
@@ -54,6 +57,8 @@ let L = packs.hi,
   anchor = null,
   minute = 0,
   said = [],
+  past = [], // what the player has said in this game
+  used = [], // and what Mummy made up about it
   remarked = new Set(), // tones Mummy has already commented on in this game
   run = 0,
   canPlay = false, // signed in, or on a server that does not ask for it
@@ -281,7 +286,8 @@ function iris(closing) {
 
 // ---------- one question from Mummy ----------
 // Resolves to the excuse, with spoken: true if it was said aloud, or to null when the match burns out.
-function askExcuse(list, label = L.ui.answer) {
+// With ownWords the player can also say anything else: { story: 'own', say: the words }.
+function askExcuse(list, label = L.ui.answer, ownWords = false) {
   return new Promise((done) => {
     const box = $('buttons'),
       order = [...list].sort(() => Math.random() - 0.5),
@@ -290,6 +296,7 @@ function askExcuse(list, label = L.ui.answer) {
       toneHeard = null,
       latest = null,
       likely = null, // the last good guess in this sentence
+      words = '', // everything heard, for an excuse of the player's own
       before = '', // sentences already finished: some excuses have two, with a breath between
       over = false;
     const finish = (e) => {
@@ -356,11 +363,28 @@ function askExcuse(list, label = L.ui.answer) {
       sfx.tap();
       timers.push(setTimeout(() => finish({ ...order[hit.index], spoken: true, tone }), 450)); // long enough to see it
     };
+    // Something else than the three excuses. Mummy can answer that as well.
+    const own = () => {
+      if (over) return;
+      over = true;
+      ear.stop();
+      const tone = toneHeard(true);
+      sfx.tap();
+      timers.push(
+        setTimeout(() => {
+          over = false;
+          finish({ story: 'own', say: words, spoken: true, tone });
+        }, 450),
+      );
+    };
+    const enough = () => ownWords && words.replace(/[^\p{L}\p{M}]/gu, '').length > 5;
     const hear = (text, ended) => {
       if (over) return;
+      const all = `${before} ${text}`.trim();
+      if (text) words = all.slice(0, 120);
       let hit = match(
         order.map((e) => e.say),
-        `${before} ${text}`,
+        all,
       );
       if (hit?.sure) likely = hit;
       if (ended) {
@@ -372,6 +396,11 @@ function askExcuse(list, label = L.ui.answer) {
       $('heard').textContent = text;
       $('heard').hidden = !text;
       if (hit?.sure && (ended || hit.part > 0.9)) return accept(hit);
+      if (ended && text && enough()) {
+        if (!hit) return own();
+        // It is a little like one of the three. Wait a moment for the rest of it.
+        timers.push(setTimeout(() => words === all && !ear.busy() && !over && own(), 1500));
+      }
       if (ended && text && !hit) $('answerLabel').textContent = L.ui.unheard;
       else if (text) $('answerLabel').textContent = L.ui.listen;
     };
@@ -384,6 +413,7 @@ function askExcuse(list, label = L.ui.answer) {
     const burnt = (last) => {
       if (ear?.busy() && performance.now() < last) return timers.push(setTimeout(burnt, 100, last));
       if (latest?.part > 0.3) return accept(latest); // out of time, so a clear start will do
+      if (ear && enough()) return own();
       finish(null);
     };
     if (!speaking) return light(ANSWER_MS);
@@ -394,7 +424,7 @@ function askExcuse(list, label = L.ui.answer) {
           quieten(true);
           ear = listen(lang, hear);
           toneHeard = listenForTone(onAudio);
-          $('answerLabel').textContent = L.ui.listen;
+          $('answerLabel').textContent = ownWords ? L.ui.own : L.ui.listen;
           $('excuses').className = 'listening';
           light(SPEAK_MS);
         },
@@ -438,9 +468,11 @@ async function encounter() {
   const Q = L.rounds[round];
   mummySays([Q.ask], moodOf(), shak / LIMIT); // you may answer before she finishes
   await wait(750);
-  const pick = await askExcuse(Q.excuses);
+  const pick = await askExcuse(Q.excuses, L.ui.answer, true);
   if (gone()) return;
   hushVoice(); // an answer cuts her off
+  const switched = pick && pick.story !== 'truth' && story && pick.story !== story;
+  const live = pick && askMummy({ lang, place: 'door', round, past, used, pick, changed: Boolean(switched) });
   if (pick) {
     world.kid.S.mood = 'talk';
     world.focus(world.kidFocus(), 1.4);
@@ -461,16 +493,30 @@ async function encounter() {
     world.S.near = 0.55 + i * 0.15;
     await wait(340);
   }
-  if (gone()) return; // the pause while she thinks
+  const hers = await live; // the pause while she thinks
+  if (gone()) return;
+  // An excuse of your own may turn out to be one of the stories after all.
+  if (pick?.story === 'own') Object.assign(pick, OWN, hers?.story && { story: hers.story, shak: hers.shak });
+  if (pick?.story === 'cat' && !Q.excuses.includes(pick) && hers) world.cat.blame();
   const tone = pick?.tone; // only an answer said aloud has one
-  const changed = pick && pick.story !== 'truth' && story && pick.story !== story;
+  const changed =
+    pick && pick.story !== 'truth' && story && (pick.story === 'own' ? hers?.changed : pick.story !== story);
   setShak(shak + (pick ? pick.shak + (changed ? 12 : 0) + (TONE_SHAK[tone] ?? 0) : 25), true);
   const remark = tone && !changed && !remarked.has(tone);
   if (remark) remarked.add(tone);
+  // Her own words already deal with a changed story. A remark on the voice goes first, if it is recorded.
   const lines = pick
-    ? [...(changed ? [L.changed] : []), ...(remark ? [L.tone[tone]] : []), pick.reply]
+    ? [
+        ...(changed && !hers?.reply ? [L.changed] : []),
+        ...(remark ? [L.tone[tone]] : []),
+        hers?.reply ?? pick.reply ?? (remark ? '' : L.tone.steady),
+      ].filter(Boolean)
     : [L.silent];
-  if (pick) story = pick.story;
+  if (pick) {
+    if (pick.story !== 'own') story = pick.story;
+    past.push(pick.say);
+  }
+  if (hers?.reply) used.push(hers.reply);
   said.push([pick ? pick.story : 'quiet', pick ? pick.say : '…', lines.join(' ')]);
   world.S.wag = shak > LIMIT * 0.5 ? 1 : 0;
   if (shak >= LIMIT) {
@@ -569,6 +615,8 @@ function tidy() {
   round = 0;
   story = null;
   said = [];
+  past = [];
+  used = [];
   $('picture').removeAttribute('src');
   remarked.clear();
   world.reset();

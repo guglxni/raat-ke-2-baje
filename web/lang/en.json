@@ -5,7 +5,7 @@
     "title": "2 AM Kitchen", "intro": "You are hungry. Mummy is asleep. Make noodles and don't get caught.",
     "start": "Sneak in", "move": "Tap the floor to move", "meter": "Mummy's suspicion",
     "answer": "Quick, say something!", "again": "Play again", "you": "You", "mummy": "Mummy",
-    "speak": "Say your excuses aloud", "listen": "Now say one aloud!",
+    "speak": "Say your excuses aloud", "listen": "Now say one aloud!", "own": "Say one aloud, or make up your own!",
     "unheard": "Didn't catch that. Say it again", "noMic": "No mic. Tap one instead"
   },
   "account": {

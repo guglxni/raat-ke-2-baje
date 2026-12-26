@@ -7,6 +7,20 @@
 import { address } from './players.mjs';
 
 const SARVAM = 'https://api.sarvam.ai';
+// Who speaks for Mummy in the recordings. These belong to a newer voice model than Sarvam's default, so they are
+// only used once SARVAM_TTS_MODEL names it. Until then, and in Punjabi, she has a voice of the default model.
+const MUMMY = {
+  hi: 'priya_hi_recovery',
+  en: 'simran_en_recovery',
+  kn: 'chaitra_kn_conversation',
+  ta: 'thenmozhi_ta_customer',
+  te: 'harika_te_stories_dramatic',
+  ml: 'anagha_ml_companion',
+  mr: 'ishita_mr_conversational',
+  gu: 'pooja_gu_conversational',
+  bn: 'roopa_bn_conversational',
+  od: 'barsha_or_stories',
+};
 const setting = (name, lang) => process.env[`${name}_${lang.toUpperCase()}`] || process.env[name];
 
 async function post(path, body, ms, call) {
@@ -44,14 +58,14 @@ export async function decide({ state, images, questions, ms = 5000 }, { call = f
 }
 
 export async function chat(
-  { system, messages, maxTokens = 120, temperature = 0.7, ms = 5000 },
+  { system, messages, model, maxTokens = 120, temperature = 0.7, ms = 5000 },
   { call = fetch } = {},
 ) {
   const res = await post(
     '/v2/chat/completions',
     {
-      model: process.env.SARVAM_CHAT_MODEL || 'sarvam-105b-conversations',
-      messages: [{ role: 'system', content: system }, ...messages],
+      model: model || process.env.SARVAM_CHAT_MODEL || 'sarvam-105b-conversations',
+      messages: [...(system ? [{ role: 'system', content: system }] : []), ...messages],
       max_tokens: maxTokens,
       temperature,
     },
@@ -64,13 +78,17 @@ export async function chat(
 }
 
 // The mp3 as a Buffer, or with stream: true as a stream that starts long before the sentence is finished.
-// Without a speaker it uses Mummy's, from the same settings as `npm run voice`.
+// Without a speaker it is Mummy. A speaker has to belong to the model, or Sarvam refuses.
 export async function voice(
   { text, lang, speaker, model, pace = 1, stream = false, ms = 6000 },
   { call = fetch } = {},
 ) {
-  speaker ??= setting('SARVAM_TTS_SPEAKER', lang);
-  model ??= setting('SARVAM_TTS_MODEL', lang);
+  if (!speaker) {
+    speaker = setting('SARVAM_TTS_SPEAKER', lang);
+    model ??= setting('SARVAM_TTS_MODEL', lang);
+    if (!speaker && !MUMMY[lang]) model = undefined;
+    speaker ||= (model && MUMMY[lang]) || 'priya';
+  }
   const res = await post(
     '/text-to-speech/stream',
     {
