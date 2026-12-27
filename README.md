@@ -191,7 +191,7 @@ npm start                        # with a key in .env, Sarvam reads the note on 
 | 3D kitchen, characters, falling things, sound                       | Working                                                        |
 | Three questions, suspicion, story memory, three endings             | Working                                                        |
 | 11 languages                                                        | Working, drafts                                                |
-| One Sarvam chat call from Python                                    | Written, not yet run with a key                                |
+| One Sarvam chat call from Python                                    | Working with a key                                             |
 | Mummy's voice (Sarvam text to speech)                               | Working in all 11 languages                                    |
 | Neighbours level, with the recorded voices                          | Working in all 11 languages                                    |
 | Neighbours' words in your script (transliteration)                  | Working, not checked by readers                                |
