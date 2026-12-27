@@ -16,6 +16,7 @@
 
 ### Added
 
+- Every game ends with a score out of 100, and a picture of it to share: your last excuse, the answer to it and the kitchen as you left it, for a post or a story. The link that goes with it opens the same level in the same language and dares a friend to beat your score.
 - Three levels where you talk to somebody in your own words: Nani rings the landline, the watchman guards the gate and your noodles, and Dadi tells a bedtime story. Each has a room and a voice. With a Sarvam key on the server they make up what they say; without one they follow a script.
 - Online, players sign in with a code sent by email before they play. It is off until the server is set up for it.
 - Online, speaking comes in turns: 15 minutes each, the same number a day for everybody. Tapping is not limited.

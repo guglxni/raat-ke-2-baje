@@ -22,7 +22,23 @@ const TYPES = {
   '.glb': 'model/gltf-binary',
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
+  '.jpg': 'image/jpeg',
 };
+
+// A link that dares a friend shows the score in chats and on X, where nothing runs our scripts.
+async function withDare(page, search) {
+  const lang = /^[a-z]{2}$/.test(search.get('lang') ?? '') ? search.get('lang') : 'hi',
+    score = search.get('beat') ?? '';
+  if (!/^\d{1,3}$/.test(score) || +score > 100) return page;
+  const L = JSON.parse(await readFile(join(ROOT, 'lang', `${lang}.json`), 'utf8').catch(() => 'null'));
+  if (!L) return page;
+  const clean = (s) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+  const title = `${L.ui.title} · ${L.share.dare.replace('{score}', Number(score))}`;
+  return page
+    .toString()
+    .replace(/(property="og:title" content=")[^"]*/, (_, start) => start + clean(title))
+    .replace(/(property="og:description"\s+content=")[^"]*/, (_, start) => start + clean(L.ui.intro));
+}
 
 export function serve(
   port = 8000,
@@ -50,7 +66,8 @@ export function serve(
           .end(JSON.stringify({ ...(await listener.status(req)), ...(signIn && { signIn: true }) }));
       const file = normalize(join(ROOT, path.endsWith('/') ? path + 'index.html' : path));
       if (!file.startsWith(ROOT + sep)) throw new Error('outside web/');
-      const body = await readFile(file);
+      let body = await readFile(file);
+      if (file === join(ROOT, 'index.html')) body = await withDare(body, url.searchParams);
       res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(body);
     } catch {
       if (!res.headersSent) res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');

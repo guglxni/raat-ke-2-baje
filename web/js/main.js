@@ -5,6 +5,7 @@ import { createLevels } from './levels.js';
 import { createTalks } from './talk.js';
 import { openMic, closeMic, onAudio } from './mic.js';
 import { createAccount } from './account.js';
+import { createShare, readDare, scoreOf, lastWords } from './score.js';
 import { listen } from './listen.js';
 import { askMummy, keepNotebook, notebook } from './answer.js';
 import { match } from './match.js';
@@ -91,6 +92,8 @@ let L = packs.hi,
   speaking = false, // the player chose to say the excuses aloud
   level = 0,
   played = null, // the level that just ended
+  tally = 0, // the suspicion it ended with
+  result = null, // its score, and what the picture of it needs
   spot = 0, // the station with the ring
   arrive = null; // what happens there
 world.hooks.hop = sfx.hop;
@@ -118,6 +121,26 @@ function setLanguage(l) {
   account.draw();
   if (state === 'menu') menu();
 }
+// The score of the game that just ended, and the score that a friend's link dares you to beat.
+const dare = readDare(location.search, LEVELS.length, LANGS);
+function drawScore(ended) {
+  $('score').hidden = !ended;
+  if (ended) {
+    $('scoreNow').textContent = result.score;
+    $('scoreLabel').textContent = L.share.score;
+    $('shareOpen').textContent = L.share.open;
+  }
+  const mine = ended ? result.level : level,
+    S = L.share;
+  $('dare').hidden = dare?.level !== mine;
+  if ($('dare').hidden) return;
+  const d = ended ? result.score - dare.score : null;
+  $('dare').className = d > 0 ? 'good' : '';
+  $('dare').textContent = (d === null ? S.dare : d > 0 ? S.won : d ? S.lost : S.tie).replace(
+    '{score}',
+    dare.score,
+  );
+}
 const introOf = () => (LEVELS[level].pack ? L[LEVELS[level].pack] : L.ui).intro,
   startOf = () => (LEVELS[level].room === 'kitchen' ? L.ui.start : L[LEVELS[level].pack].goal),
   menu = () => card('', L.ui.title, introOf(), startOf());
@@ -142,6 +165,7 @@ function drawLevels() {
 }
 function card(kind, title, text, button) {
   drawLevels();
+  drawScore(Boolean(kind));
   const c = $('card');
   c.className = kind;
   $('cardTitle').textContent = title;
@@ -715,6 +739,7 @@ function steps(pictures, now) {
 }
 async function lose(gone, words = L.end.lose) {
   state = 'end';
+  tally = shak;
   const heard = mummySays([L.caught], 'shout', 1, 3450);
   world.focus(world.doorFocus, 1.5);
   world.lightsOn();
@@ -730,6 +755,15 @@ async function lose(gone, words = L.end.lose) {
 // A level that is won offers the next one.
 function finish(kind, words) {
   closeMic();
+  result = {
+    level,
+    lang,
+    lost: kind === 'lose',
+    score: scoreOf(tally, kind === 'lose'),
+    title: words[0],
+    words: lastWords(said, L.ui.you),
+    note: $('picture').getAttribute('src') ? $('picture') : null,
+  };
   // Mummy is in the building group too, so she may bring up what the neighbours wrote.
   const group = LEVELS[level].pack === 'building' && L.building.group;
   if (facts.length && !group) said.push(['chit', L.mind.title, facts.join(' · ')]);
@@ -741,6 +775,7 @@ function finish(kind, words) {
 }
 async function win(truth, gone, words = truth ? L.end.truth : L.end.win) {
   state = 'end';
+  tally = shak;
   hush();
   $('steps').lastElementChild.className = 'done';
   setShak(truth ? 0 : Math.min(shak, 18));
@@ -891,6 +926,8 @@ const levels = createLevels(tools);
 const talks = createTalks(tools);
 
 // ---------- input ----------
+const share = createShare(world, () => L);
+$('shareOpen').onclick = () => share.open(result);
 $('again').onclick = home;
 // After an ending this is Next level, or Play again.
 $('go').onclick = () => (state === 'end' && level === played ? home() : begin());
@@ -977,7 +1014,8 @@ addEventListener('keyup', (e) => {
 });
 addEventListener('blur', () => keys.clear());
 
-setLanguage('hi');
+if (dare) level = dare.level;
+setLanguage(dare?.lang ?? 'hi');
 world.start(() => {
   if (state === 'walk') {
     if (keys.size) {

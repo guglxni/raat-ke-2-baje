@@ -268,7 +268,7 @@ try {
         const page = await browser.newPage({ viewport: { width: 360, height: 640 } });
         const errors = [];
         page.on('pageerror', (e) => errors.push(e.message));
-        await page.goto(`${url}/?q=0`);
+        await page.goto(`${url}/?q=0&beat=82&level=4&lang=en`); // a friend's link
         await page.click(`[data-l=${lang}]`);
         const L = JSON.parse(readFileSync(new URL(`../web/lang/${lang}.json`, import.meta.url)));
         const text = (id) => page.textContent(`#${id}`);
@@ -307,6 +307,12 @@ try {
         assert.equal(await text('accountLink'), L.account.out);
         await shot('signed-in');
         assert.ok(await page.isVisible('#speak'));
+        assert.equal(
+          await page.textContent('#dare'),
+          L.share.dare.replace('{score}', 82),
+          'the dare is still there',
+        );
+        assert.equal(await page.getAttribute('#levels button:nth-child(4)', 'aria-pressed'), 'true');
         await page.click('#go');
         await page.waitForFunction(() => window.game.state === 'walk', null, { timeout: 60_000 });
         assert.deepEqual(errors, []);

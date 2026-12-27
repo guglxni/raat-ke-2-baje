@@ -576,9 +576,7 @@ export async function createScene(canvas) {
   const cam = { focus: V(0, 0, 0), pull: new Spring(0, 26, 9), zoom: 1.35, trauma: 0 },
     still = matchMedia('(prefers-reduced-motion:reduce)').matches;
   let sky = '';
-  function resize() {
-    const w = innerWidth,
-      h = innerHeight;
+  function resize(w = innerWidth, h = innerHeight) {
     renderer.setSize(w, h, false);
     composer?.setSize(w, h, false);
     camera.aspect = w / h;
@@ -624,7 +622,7 @@ export async function createScene(canvas) {
   let resizing;
   addEventListener('resize', () => {
     clearTimeout(resizing);
-    resizing = setTimeout(resize, 80);
+    resizing = setTimeout(() => resize(), 80);
   });
 
   // ---------- state ----------
@@ -908,6 +906,22 @@ export async function createScene(canvas) {
     fx,
     hooks,
     room,
+    // One still of the whole room in any size. use(canvas) has to copy it at once, before the next frame.
+    photo(w, h, margins, use) {
+      const before = { ...view },
+        ratio = renderer.getPixelRatio();
+      Object.assign(view, { side: 0.02, right: 0, ...margins });
+      renderer.setPixelRatio(1);
+      try {
+        resize(w, h);
+        composer ? composer.render(0) : renderer.render(scene, camera);
+        use(renderer.domElement);
+      } finally {
+        Object.assign(view, before);
+        renderer.setPixelRatio(ratio);
+        resize();
+      }
+    },
     // The person in this room, if there is one: { who, head, focus, ring(), open() }.
     get here() {
       return here;

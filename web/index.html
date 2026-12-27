@@ -5,6 +5,17 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
     <title>रात के 2 बजे</title>
     <meta name="theme-color" content="#0a1a1f" />
+    <!-- What X, WhatsApp and others show for a link. tools/serve.mjs puts a friend's score in the title. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="रात के 2 बजे · Raat Ke 2 Baje" />
+    <meta
+      property="og:description"
+      content="It is 2 AM and you are hungry. Make noodles, and talk your way past Mummy in 11 Indian languages."
+    />
+    <meta property="og:image" content="https://raat-ke-2-baje.azurewebsites.net/share.jpg" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link
       rel="icon"
       href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230a1a1f'/><path d='M20 5a11 11 0 1 0 7 15A9 9 0 0 1 20 5' fill='%23ffd05e'/></svg>"
@@ -105,6 +116,10 @@
     <section id="card" hidden>
       <h1 id="cardTitle"></h1>
       <p id="cardText"></p>
+      <div id="score" hidden>
+        <b id="scoreNow"></b><span id="scoreLabel"></span><button id="shareOpen"></button>
+      </div>
+      <p id="dare" hidden></p>
       <img id="picture" alt="" hidden />
       <ul id="recap" hidden></ul>
       <div id="levels"></div>
@@ -120,6 +135,20 @@
       <button id="go" hidden></button>
       <button id="again" hidden></button>
     </section>
+
+    <dialog id="brag">
+      <button id="shareClose">×</button>
+      <div id="shapes"><button id="shape-post"></button><button id="shape-story"></button></div>
+      <img id="sharePicture" alt="" />
+      <button id="shareSend"></button>
+      <div id="shareWays">
+        <button id="shareSave"></button>
+        <button id="shareCopy"></button>
+        <a id="shareWhatsApp" target="_blank" rel="noopener">WhatsApp</a>
+        <a id="shareX" target="_blank" rel="noopener">X</a>
+      </div>
+      <small id="shareNote" role="status"></small>
+    </dialog>
 
     <div id="iris" aria-hidden="true"></div>
     <div id="load"><span>2:00</span></div>

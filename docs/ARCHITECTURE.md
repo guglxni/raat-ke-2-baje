@@ -23,6 +23,7 @@ The game is a static site. `web/index.html` loads `web/js/main.js`, which loads 
 | `rooms.js`    | The hall, the gate and Dadi's bedroom                          | `people`, textures                 |
 | `people.js`   | The grown-ups who sit in them, and the aunties at the window   | `util`                             |
 | `answer.js`   | Asks our server for Mummy's own words                          | `voice`                            |
+| `score.js`    | The score, its picture, and links that dare a friend           | What `main.js` hands it            |
 | `match.js`    | Which excuse those words are, and which words were said        | Nothing else                       |
 | `util.js`     | Materials, mesh helpers, a damped spring                       | three.js                           |
 
@@ -117,6 +118,12 @@ A game starts at 12. The limit is 75 (`LIMIT` in `main.js`).
 
 "Shak" is Hindi for suspicion. Each excuse has a `story` (`water`, `cat`, `study` or `truth`), which is how Mummy knows you changed it. The truth never counts as changing your story.
 
+## The score and the dare
+
+The score is 100 minus the suspicion at the moment the game ended (`scoreOf` in `score.js`), and 25 at most for a loss. `world.photo()` renders one still of the room in the size of the picture, and `score.js` draws the words over it on a canvas in the browser. Nothing is uploaded.
+
+A dare is a link such as `/?beat=82&level=4&lang=ta`. It holds only two numbers and a language, so it cannot put words into the game. Nothing checks that the score is real: it is a dare between friends, not a ranking. `tools/serve.mjs` also puts the score in the page's `og:title`, because X and WhatsApp do not run scripts when they make a preview. The preview's image is `web/share.jpg`, the same for every link.
+
 ## Language packs
 
 `web/lang/<code>.json` holds everything a player reads. `npm run check` compares every pack with `hi.json` and fails if a key is missing, a line is empty or a score differs.
@@ -133,6 +140,8 @@ A game starts at 12. The limit is 75 (`LIMIT` in `main.js`).
 | `tone`                             | Mummy on how you said it: steady, whisper, shaky, shout |
 | `changed`, `silent`, `caught`      | Mummy when you switch story, say nothing, or go too far |
 | `end.lose`, `end.win`, `end.truth` | Title and one line for each ending                      |
+
+`share` has the words for the score, its picture and the dares. `{score}` is the friend's score.
 
 The later levels add `langs` (what this language calls the other ten), `levels` (names and the button for the next one), `building` (the neighbours), `chit` (the note), `talk` (labels in a conversation), and `nani`, `bhaiya` and `dadi` (what they say when nobody makes it up).
 

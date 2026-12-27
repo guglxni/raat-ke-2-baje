@@ -166,6 +166,22 @@
       "Dadi's story"
     ]
   },
+  "share": {
+    "open": "Share score",
+    "score": "Sneak score",
+    "beat": "Can you beat me?",
+    "dare": "Your friend scored {score} here. Can you beat it?",
+    "won": "You beat your friend's {score}!",
+    "tie": "Same as your friend: {score}!",
+    "lost": "Your friend is still ahead with {score}.",
+    "post": "Post",
+    "story": "Story",
+    "send": "Share",
+    "save": "Save picture",
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "close": "Close"
+  },
   "building": {
     "intro": "The cooker whistle woke the neighbours. Work out each one's language and hush her before Mummy hears.",
     "goal": "Go to the window",

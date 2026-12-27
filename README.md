@@ -62,6 +62,10 @@ Play at <https://raat-ke-2-baje.azurewebsites.net>. You sign in with a 6-digit c
 
 There are three endings: caught, got away with it, and the two-packet win.
 
+### Dare a friend
+
+Your score is 100 minus Mummy's suspicion at the end, and 25 at most when you are caught. **Share score** on the last card makes a picture of it, in your language, for a post or a story. Send it with your phone's share menu, save it, or pass on the link by WhatsApp or X. The link opens the same level in the same language and shows the score to beat. Your friend signs in and plays; you do not play at the same time.
+
 ### More levels
 
 Pick a level on the title card. Winning one offers the next.
@@ -242,6 +246,7 @@ npm install                      # test tools only; the game itself needs none
 npx playwright install chromium
 npm run check                    # language packs, files, syntax, leaked keys, formatting
 npm test                         # voices, tone and the later levels with stand-ins, then three full games
+npm run test:score               # the score, its picture and the links that dare a friend
 node tests/levels.mjs --all      # the two later levels in every language
 node tests/talk.mjs --all        # the three conversations in every language
 npm test -- --all                # plays every language on a 360 px phone screen
