@@ -14,7 +14,7 @@ A 3D browser comedy in 11 languages, built for the Sarvam Year-End Hackathon 202
 [![three.js](https://img.shields.io/badge/three.js-0.187-17606b.svg)](https://threejs.org)
 [![No build step](https://img.shields.io/badge/build%20step-none-d99a34.svg)](#run-it)
 
-[**Play it**](https://raat-ke-2-baje.azurewebsites.net) · [Run it](#run-it) · [How to play](#how-to-play) · [Architecture](docs/ARCHITECTURE.md) · [Sarvam plan](docs/SARVAM.md) · [Fix a translation](docs/TRANSLATING.md)
+[**Play it**](https://raat-ke-2-baje.azurewebsites.net) · [Run it](#run-it) · [How to play](#how-to-play) · [Architecture](docs/ARCHITECTURE.md) · [For judges](docs/FOR-JUDGES.md) · [Sarvam plan](docs/SARVAM.md) · [Fix a translation](docs/TRANSLATING.md)
 
 </div>
 
