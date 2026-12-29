@@ -130,11 +130,12 @@ These are drafts. If your mother would never say it that way, [please fix it](do
 
 ## Run it
 
-You need Node 20.12 or newer. There is nothing to install and nothing to build.
+You need Node 20.12 or newer. `npm install` gets the two packages that the server uses for signing in by email. There is nothing to build.
 
 ```bash
 git clone https://github.com/guglxni/raat-ke-2-baje.git
 cd raat-ke-2-baje
+npm install --omit=dev
 npm start
 ```
 
@@ -242,7 +243,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the turn loop, the languag
 ## Tests
 
 ```bash
-npm install                      # test tools only; the game itself needs none
+npm install                      # with the test tools this time
 npx playwright install chromium
 npm run check                    # language packs, files, syntax, leaked keys, formatting
 npm test                         # voices, tone and the later levels with stand-ins, then three full games

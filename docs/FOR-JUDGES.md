@@ -8,11 +8,12 @@ This page says what to try, and where the code uses each Sarvam product.
 
 **Online:** <https://raat-ke-2-baje.azurewebsites.net>. Type your email and it sends you a 6-digit code. It runs on a free server, so the first load can take a while. If the day's limit is used up, the characters go back to their written lines and the game still works.
 
-**On your computer,** with no sign-in and nothing to install except Node 20.12 or newer:
+**On your computer,** with no sign-in. You need Node 20.12 or newer:
 
 ```bash
 git clone https://github.com/guglxni/raat-ke-2-baje.git
 cd raat-ke-2-baje
+npm install --omit=dev
 npm start            # then open http://localhost:8000
 ```
 
